@@ -136,3 +136,9 @@ monitor_rule=name:DSI-1,x:1920,y:0,rr:1
     `~/.config/user-dirs.locale` at `en_US`.
   - *Fix:* Move any existing files (e.g. `~/Pictures/*` → `~/Imágenes/`), `rmdir` the empty English directories, and
     run `LC_ALL=es_MX.UTF-8 xdg-user-dirs-update --force`.
+- **Brightness slider in `xfce-quick-settings` did not move the backlight (resolved 2026-12-30):**
+  - *Cause:* Without `brightnessctl` installed, `_apply_bl()` fell back to `pkexec xfpm-power-backlight-helper`, which
+    fails without an interactive polkit prompt (or targets the dummy platform `backlight` instead of `ae94000.dsi.0`).
+  - *Fix:* Update `_apply_bl()` in `~/.local/bin/xfce-quick-settings` to call `busctl` → `org.freedesktop.login1`
+    `SetBrightness` directly on the detected backlight device (`ae94000.dsi.0`, matching `~/.local/bin/brightness` and
+    Game Mode). Must run inside the `seat0` graphical session cgroup (verified live: `2135 / 4095`).

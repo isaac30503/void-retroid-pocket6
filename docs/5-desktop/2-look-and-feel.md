@@ -1,0 +1,80 @@
+# Desktop Look and Feel (`Orchis-WinGreen`, `Bibata`, `quick-settings`, `wallpaper-watcher`)
+
+Verified on `retroid-void` (2026-12-30, Void Linux `aarch64`, Xfce `4.20`, `mangowc` `0.19.22`), matching the desktop
+aesthetics of `void-legion-go2` while adapting monitor layout and native `aarch64` plugin builds to the Retroid
+Pocket 6.
+
+## Packages (Official Void `aarch64`)
+
+```bash
+sudo xbps-install xfce4-whiskermenu-plugin xfce4-docklike-plugin xfce4-pulseaudio-plugin \
+  xfce4-clipman-plugin xfce4-screenshooter xfce4-taskmanager \
+  papirus-icon-theme papirus-folders adwaita-fonts twemoji noto-fonts-ttf python3-Pillow \
+  xfce4-panel-devel gtk+3-devel gtk-layer-shell python3-gobject upower pulseaudio-utils \
+  firefox
+sudo papirus-folders -C green --theme Papirus-Dark
+```
+
+## Theme, Fonts, Cursor, Panels and Terminal (`$HOME`, no root)
+
+- **Fonts:** `JetBrainsMono NFM Blocks` + `JetBrainsMono Nerd Font Mono` in `~/.local/share/fonts/` (`fc-cache -f`).
+- **Cursor:** `Bibata-Modern-Classic` (24 px) in `~/.local/share/icons/Bibata-Modern-Classic`, symlinked in
+  `~/.icons/Bibata-Modern-Classic`, set via `~/.local/share/icons/default/index.theme` and
+  `cursor_theme=Bibata-Modern-Classic` in `~/.config/xfce4/mango/config.conf`.
+- **GTK3 / GTK4 theme:** `Orchis-WinGreen-Dark-Compact` and `Orchis-PeaGreen-Dark-Compact` in `~/.themes/` (generated
+  with `recolor-orchis-wingreen.py`, symlinked into `~/.config/gtk-4.0/`), plus `~/.local/bin/theme-switch`
+  (`crt-green` / `pea-green` / `toggle`).
+- **Recolored Xfce backgrounds:** generated with `recolor-xfce-backgrounds.py` into
+  `~/.local/share/backgrounds/xfce-terminal/` (11 files) and `~/.local/share/backgrounds/xfce-crt/` (11 files).
+- **Panels, CSS and terminal:** `~/.config/gtk-3.0/gtk.css`, `~/.config/xfce4/panel/` (Docklike, centered clock,
+  Clipman, volume, power, Exit), `~/.config/xfce4/xfconf/xfce-perchannel-xml/` (`xsettings.xml`, `xfce4-panel.xml`,
+  `xfce4-terminal.xml`, `xfce4-desktop.xml`, `xfce4-notifyd.xml`, `xfce4-appfinder.xml`, `thunar.xml`, `xfwm4.xml` —
+  keeping RP6 `displays.xml` untouched), `~/.Xresources`, `~/.config/xfce4/helpers.rc`, `~/.xprofile`, and
+  `~/.local/bin/xdg-terminal-exec`.
+
+## Native `aarch64` `quick-settings` Panel Plugin
+
+Built natively on `retroid-void` with `clang` against Void `aarch64` `xfce4-panel-devel` and `gtk+3-devel`:
+
+```bash
+clang -O2 -Wall -Wextra -fPIC \
+  $(pkg-config --cflags libxfce4panel-2.0 gtk+-3.0 gio-2.0) \
+  -shared -o /tmp/libquicksettings.so /tmp/quick-settings-plugin.c \
+  $(pkg-config --libs libxfce4panel-2.0 gtk+-3.0 gio-2.0) -lm
+sudo install -Dm755 /tmp/libquicksettings.so /usr/lib/xfce4/panel/plugins/libquicksettings.so
+sudo install -Dm644 /tmp/quick-settings.desktop /usr/share/xfce4/panel/plugins/quick-settings.desktop
+```
+
+User-side daemon installed at `~/.local/bin/xfce-quick-settings` (requires `gtk-layer-shell`, `python3-gobject`,
+`upower`, `pulseaudio-utils`).
+
+## Multi-Monitor Layout & External-Primary Panels
+
+In `~/.config/xfce4/mango/config.conf` (validated with `mango -c ~/.config/xfce4/mango/config.conf -p`):
+
+```ini
+exec_once=GDK_BACKEND=wayland exec "$HOME/.local/bin/wallpaper-watcher"
+monitor_rule=name:^(DP|HDMI)-,x:0,y:0,primary:1
+monitor_rule=name:DSI-1,x:1920,y:0,rr:1
+```
+
+- External `DP-1` sits on the left (`0,0`, primary); internal `DSI-1` sits on the right (`1920,0`, rotated 90°).
+- `~/.local/bin/wallpaper-watcher` detects `DSI-` as an internal panel and automatically moves `panel-1`, `panel-2`,
+  and `panel-3` onto `DP-1` when docked (and back to `DSI-1` when undocked).
+
+## Check (Verified 2026-12-30)
+
+- `libquicksettings.so` (`77264` bytes) and `quick-settings.desktop` installed and loaded by `xfce4-panel`.
+- `~/.local/state/wallpaper-watcher.log` confirms `panel-1`, `panel-2`, and `panel-3` moved to `DP-1`.
+- `firefox-162.0.2_1` installed from official Void `aarch64` repositories.
+
+## Known Issue
+
+- **Wallpaper scaling on rotated `DSI-1` in `xfdesktop 4.20.3`:**
+  - *Symptom:* On `DSI-1` (`Transform: 90`), `image-style=5` (*Zoomed*) over-zooms the wallpaper and `image-style=3`
+    (*Stretched*) stretches it vertically.
+  - *Empirical cause (`Libxfce4windowing.Screen` / `XfwMonitor`):* `DSI-1` reports `logical=1920x1080` but
+    `phys=1080x1920` (unrotated native portrait). `xfdesktop 4.20.3` sizes the backdrop buffer from
+    `physical_geometry` rather than `logical_geometry`.
+  - *Planned fix:* Delegate rotated-output wallpaper rendering to `swaybg` (`swaybg-1.2.2_1`, official Void `aarch64`)
+    synced from `wallpaper-watcher`, or patch `xfdesktop` to use `logical_geometry`.

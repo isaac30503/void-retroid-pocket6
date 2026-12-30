@@ -1,0 +1,25 @@
+# Maintenance — `void-update` and `void-update-tray`
+
+Ported from `void-legion-go2` (`common/void-update/`) for Void Linux `aarch64` (2026-12-30, user-level in `$HOME`, no
+root required).
+
+## Install (`$HOME`, no root)
+
+1. **Host dependencies (official Void `aarch64`, already installed):** `libayatana-appindicator`, `python3-gobject`,
+   `libnotify`, `curl`, `glib` (`gio`), `xbps`.
+2. **Files installed:**
+   - `~/.local/bin/void-update`
+   - `~/.local/lib/void-update/{lib/*.sh,icons/*.svg,void-update-tray,void-update.conf.example}`
+   - `~/.local/share/icons/hicolor/scalable/apps/void-update.svg`
+   - `~/.local/share/applications/void-update.desktop`
+   - `~/.config/fish/completions/void-update.fish`
+   - `~/.config/autostart/void-update-tray.desktop` (enabled via `void-update --tray --enable`)
+3. **ARM64 adaptation (`~/.local/lib/void-update/lib/proton-cachyos.sh`):**
+   - `vu_proton_arch()` returns `arm64` when `uname -m` is `aarch64` so Proton-CachyOS tracking never pulls an
+     `x86_64` archive.
+
+## Check (Verified Live 2026-12-30)
+
+- `void-update -c` (read-only, no root) runs cleanly against Void `aarch64` repositories (`1 update available`).
+- `void-update-tray` runs inside the `xfce-mango` session and displays its status icon in the `systray` alongside
+  `quick-settings` (with `nm-applet`, `blueman-tray`, and `xfce4-power-manager` tray icons hidden).

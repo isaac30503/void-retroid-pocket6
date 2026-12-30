@@ -109,6 +109,9 @@ monitor_rule=name:DSI-1,x:1920,y:0,rr:1
 - `void-artwork` provides `void-logo.svg` for Whisker Menu; `NetworkManager` (`connected`, `eth0` + `wlp1s0`) and
   `BlueZ 5.88` (`bluetoothd`) power the `quick-settings` toggles; `read_battery()` reads
   `/sys/class/power_supply/battery`.
+- Redundant tray icons hidden and prevented from returning: `~/.config/autostart/{blueman,nm-applet}.desktop`
+  (`Hidden=true`), `gsettings set org.blueman.general plugin-list "['!StatusIcon']"` (stops D-Bus-activated
+  `blueman-applet` from spawning `blueman-tray`), and `xfce4-power-manager` `/xfce4-power-manager/show-tray-icon=false`.
 - `/etc/locale.conf` = `LANG=es_MX.UTF-8` (`LC_COLLATE=C`), `es_MX.utf8` active in `locale -a`, and
   `~/.config/user-dirs.locale` = `es_MX` (`~/Escritorio`, `~/Descargas`, `~/Documentos`, `~/Imágenes`, `~/Música`,
   `~/Plantillas`, `~/Proyectos`, `~/Público`, `~/Vídeos`).

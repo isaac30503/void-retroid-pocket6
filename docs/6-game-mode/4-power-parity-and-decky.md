@@ -83,6 +83,13 @@ with a minimal 2-file patch for ARM64 Device Tree hardware:
     `/home/deck -> /home/isaac`.
   - Managed by runit service `/var/service/decky` (event-driven self-update watcher via `inotifywait`, `svlogd` log
     in `/var/log/decky/current`, mapped to `plugin_loader.service` in `systemd-compat`).
+- **Native ARM64 `lsfg-vk` Vulkan implicit layer (for Frame Generation via Panel de Control):**
+  - Panel de Control's built-in downloader fetches `x86_64` binaries only; on ARM64, placing the native `aarch64`
+    layer from `xXJSONDeruloXx/decky-lsfg-vk` `v0.12.8` in user space (`~/.local/lib/liblsfg-vk.so` +
+    `~/.local/share/vulkan/implicit_layer.d/VkLayer_LS_frame_generation.json` with
+    `"library_path": "../../../lib/liblsfg-vk.so"`, without installing the deprecated *Decky LSFG-VK* plugin) lets
+    Panel de Control manage per-game Frame Generation directly alongside Steam's *Lossless Scaling* (`Lossless.dll`).
+  - Verified on `retroid-void`: `ELF 64-bit LSB shared object, ARM aarch64`, `ldd` 0 missing libraries.
 
 ## 5. Verification (2026-12-30)
 

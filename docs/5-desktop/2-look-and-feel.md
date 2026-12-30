@@ -11,7 +11,7 @@ sudo xbps-install xfce4-whiskermenu-plugin xfce4-docklike-plugin xfce4-pulseaudi
   xfce4-clipman-plugin xfce4-screenshooter xfce4-taskmanager \
   papirus-icon-theme papirus-folders void-artwork adwaita-fonts twemoji noto-fonts-ttf python3-Pillow \
   xfce4-panel-devel gtk+3-devel gtk-layer-shell python3-gobject upower pulseaudio-utils \
-  NetworkManager bluez firefox
+  NetworkManager bluez firefox fastfetch
 sudo papirus-folders -C green --theme Papirus-Dark
 ```
 
@@ -50,9 +50,13 @@ printf 'LANG=es_MX.UTF-8\nLC_COLLATE=C\n' | sudo tee /etc/locale.conf >/dev/null
 - **Panels, CSS and terminal:** `~/.config/gtk-3.0/gtk.css`, `~/.config/xfce4/panel/` (Docklike, centered clock,
   Clipman, volume, power, Exit — clear any pre-existing `launcher-{13..16}/*.desktop` before restoring so each dock
   launcher keeps a single `.desktop` without a dropdown menu), `~/.config/xfce4/xfconf/xfce-perchannel-xml/`
-  (`xsettings.xml`, `xfce4-panel.xml`, `xfce4-terminal.xml`, `xfce4-desktop.xml`, `xfce4-notifyd.xml`,
-  `xfce4-appfinder.xml`, `thunar.xml`, `xfwm4.xml` — keeping RP6 `displays.xml` untouched), `~/.Xresources`,
-  `~/.config/xfce4/helpers.rc`, `~/.xprofile`, and `~/.local/bin/xdg-terminal-exec`.
+  (`xsettings.xml`, `xfce4-panel.xml`, `xfce4-terminal.xml` with CRT green palette `#102010` / `#88A827` / `#F4FFD1`,
+  `xfce4-desktop.xml`, `xfce4-notifyd.xml`, `xfce4-appfinder.xml`, `thunar.xml`, `xfwm4.xml` — keeping RP6
+  `displays.xml` untouched), `~/.Xresources`, `~/.config/xfce4/helpers.rc`, `~/.xprofile`, and
+  `~/.local/bin/xdg-terminal-exec`.
+- **Interactive shell (`bash` → `fish`, never `chsh`):** `~/.bashrc.d/99-exec-fish.sh` sourced from `~/.bashrc` (with
+  `~/.local/bin` in `PATH`) launches `/usr/bin/fish` only in interactive shells; `~/.config/fish/functions/` holds
+  `fish_greeting.fish` (`fastfetch` using `~/.config/fastfetch/config.jsonc`) and `fish_prompt.fish`.
 
 ## Native `aarch64` `quick-settings` Panel Plugin
 
@@ -97,6 +101,8 @@ monitor_rule=name:DSI-1,x:1920,y:0,rr:1
   `BlueZ 5.88` (`bluetoothd`) power the `quick-settings` toggles; `read_battery()` reads
   `/sys/class/power_supply/battery`.
 - `/etc/locale.conf` = `LANG=es_MX.UTF-8` (`LC_COLLATE=C`), `es_MX.utf8` active in `locale -a`.
+- `fastfetch-2.73.1_1` greeting (`Retroid Pocket 6`, `sm8550`, `Turnip Adreno 740`, both displays and battery) +
+  `bash` → `fish` via `~/.bashrc.d/99-exec-fish.sh` + CRT green `xfce4-terminal` (`#102010` / `#88A827` / `#F4FFD1`).
 - `firefox-162.0.2_1` installed from official Void `aarch64` repositories.
 
 ## Known Issues & Troubleshooting

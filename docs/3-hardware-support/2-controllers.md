@@ -55,6 +55,19 @@ sudo xbps-install libiio acl-progs steam-udev-rules
 - Install `~/.config/autostart/legion-desktop-controller.desktop` pointing `Exec=` to
   `/home/isaac/.local/bin/legion-desktop-controller`.
 
+### 4. Physical stick and trigger calibration (`rsinput`, 10%–70% thumbgrips)
+
+Applies the symmetric calibration measured on the 12 GB unit directly to `/sys/module/rsinput/parameters/` (so it takes
+effect in both Desktop Mode via `legion-desktop-controller` and Game Mode via `InputPlumber` / Steam):
+
+- **`/usr/local/bin/apply-rsinput-calibration`:** writes stick parameters (`min=-717`, `max=717`, `deadzone=72`,
+  `antideadzone=72`; centers `leftx=-36`, `lefty=91`, `rightx=-34`, `righty=14`), trigger parameters (`left_max=1470`,
+  `right_max=1468`, `deadzone=45`, `antideadzone=45`), and `1` to `update_params`.
+- **`/etc/udev/rules.d/90-rsinput-calibration.rules`:** event-driven rule
+  (`ACTION=="add", SUBSYSTEM=="module", KERNEL=="rsinput", RUN+="/usr/local/bin/apply-rsinput-calibration"`) so
+  calibration is applied automatically whenever `rsinput.ko` loads at boot, before `inputplumber` opens the device.
+- *(In Steam Input, leave deadzone on Default to avoid double-clamping.)*
+
 ## Controls (Desktop)
 
 Same mapping as `void-legion-go2` (`docs/6-game-mode/8-controller-on-desktop.md`):
@@ -77,3 +90,6 @@ Same mapping as `void-legion-go2` (`docs/6-game-mode/8-controller-on-desktop.md`
   `OK: hidraw=/dev/hidraw8, uinput=mouse+keyboard, main_rows=5, extra_rows=5`.
 - `/proc/bus/input/devices` lists `legion-desktop-mouse` and `legion-desktop-keyboard`; live desktop pointer, clicks,
   virtual keyboard and volume keys verified.
+- `/sys/module/rsinput/parameters/` verified live after `apply-rsinput-calibration` + `sv restart inputplumber`:
+  `axis_leftx_center=-36`, `axis_leftx_min=-717`, `axis_leftx_max=717`, `axis_leftx_deadzone=72`,
+  `axis_rightx_center=-34`, `axis_righty_center=14`, `trigger_left_max=1470`, `trigger_right_max=1468`.

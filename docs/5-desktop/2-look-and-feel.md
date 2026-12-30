@@ -48,10 +48,11 @@ printf 'LANG=es_MX.UTF-8\nLC_COLLATE=C\n' | sudo tee /etc/locale.conf >/dev/null
 - **Recolored Xfce backgrounds:** generated with `recolor-xfce-backgrounds.py` into
   `~/.local/share/backgrounds/xfce-terminal/` (11 files) and `~/.local/share/backgrounds/xfce-crt/` (11 files).
 - **Panels, CSS and terminal:** `~/.config/gtk-3.0/gtk.css`, `~/.config/xfce4/panel/` (Docklike, centered clock,
-  Clipman, volume, power, Exit), `~/.config/xfce4/xfconf/xfce-perchannel-xml/` (`xsettings.xml`, `xfce4-panel.xml`,
-  `xfce4-terminal.xml`, `xfce4-desktop.xml`, `xfce4-notifyd.xml`, `xfce4-appfinder.xml`, `thunar.xml`, `xfwm4.xml` —
-  keeping RP6 `displays.xml` untouched), `~/.Xresources`, `~/.config/xfce4/helpers.rc`, `~/.xprofile`, and
-  `~/.local/bin/xdg-terminal-exec`.
+  Clipman, volume, power, Exit — clear any pre-existing `launcher-{13..16}/*.desktop` before restoring so each dock
+  launcher keeps a single `.desktop` without a dropdown menu), `~/.config/xfce4/xfconf/xfce-perchannel-xml/`
+  (`xsettings.xml`, `xfce4-panel.xml`, `xfce4-terminal.xml`, `xfce4-desktop.xml`, `xfce4-notifyd.xml`,
+  `xfce4-appfinder.xml`, `thunar.xml`, `xfwm4.xml` — keeping RP6 `displays.xml` untouched), `~/.Xresources`,
+  `~/.config/xfce4/helpers.rc`, `~/.xprofile`, and `~/.local/bin/xdg-terminal-exec`.
 
 ## Native `aarch64` `quick-settings` Panel Plugin
 
@@ -98,8 +99,14 @@ monitor_rule=name:DSI-1,x:1920,y:0,rr:1
 - `/etc/locale.conf` = `LANG=es_MX.UTF-8` (`LC_COLLATE=C`), `es_MX.utf8` active in `locale -a`.
 - `firefox-162.0.2_1` installed from official Void `aarch64` repositories.
 
-## Known Issue
+## Known Issues & Troubleshooting
 
+- **Duplicate dropdown entries on dock launchers (`panel-2`):**
+  - *Cause:* Copying `panel/launcher-{13..16}/` on top of an already-initialized Xfce profile leaves both the
+    first-boot `.desktop` files and the restored ones in each directory, causing `xfce4-panel` to render a dropdown
+    arrow on each launcher.
+  - *Fix:* Remove duplicate `.desktop` files in `~/.config/xfce4/panel/launcher-{13..16}/` (keep one per launcher) and
+    reset `/plugins/plugin-1{3..6}/items` with `xfconf-query`.
 - **Wallpaper scaling on rotated `DSI-1` in `xfdesktop 4.20.3`:**
   - *Symptom:* On `DSI-1` (`Transform: 90`), `image-style=5` (*Zoomed*) over-zooms the wallpaper and `image-style=3`
     (*Stretched*) stretches it vertically.

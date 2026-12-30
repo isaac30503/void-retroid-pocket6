@@ -33,7 +33,7 @@ Verified live after unattended reboot on `retroid-void` (2026-12-30, Void Linux 
      - `env=XDG_CURRENT_DESKTOP,XFCE`, `xwayland_persistence=1`, `us` + `intl` keyboard layout.
      - Monitor rules (validated with `mango -c ~/.config/xfce4/mango/config.conf -p`):
        ```ini
-       monitor_rule=name:DSI-1,x:1920,y:0,rr:1
+       monitor_rule=name:DSI-1,width:1080,height:1920,refresh:60,x:1920,y:0,rr:1
        monitor_rule=name:^(DP|HDMI)-,x:0,y:0,primary:1
        ```
      - Window rules: `xfce4-appfinder` (`650x450` floating), `mango-scratchpad`, `mango-keys`, `screen-share`
@@ -143,6 +143,13 @@ mmsg dispatch reload_config                      # reload live config
 - **Empty glyphs in Xfce before installing fonts:**
   - *Cause:* `void-aarch64-ROOTFS` + `xfce4` installs `fontconfig` without TrueType font packages (`fc-list` = `0`).
   - *Fix:* Install `dejavu-fonts-ttf` and `noto-fonts-emoji`.
+- **White-noise corruption on `DSI-1` at 120 Hz while docked (`enc35 frame done timeout`):**
+  - *Symptom:* `DSI-1` shows static/white noise that stirs when the cursor enters it, while `DP-1` remains normal.
+  - *Cause (`dmesg`):* Repeated `[dpu error]enc35 frame done timeout` / `failed wait_for_idle: id:35 ret:-110` on the
+    SM8550 DSI command-mode encoder (`dpu_encoder_phys_cmd`) when driving `DSI-1` at `120 Hz` alongside `DP-1`.
+  - *Fix:* Cycle `DSI-1` with `wlr-randr --output DSI-1 --off && wlr-randr --output DSI-1 --on --mode 1080x1920@60 --transform 90 --pos 1920,0`,
+    and pin `width:1080,height:1920,refresh:60` in `monitor_rule` for desktop mode (`mangowc` requires `width`,
+    `height`, and `refresh` together).
 - **PipeWire not starting automatically in Xfce:**
   - *Cause:* Void ships `pipewire.desktop`, `pipewire-pulse.desktop`, and `wireplumber.desktop` under
     `/usr/share/applications/` without enabling them in `/etc/xdg/autostart/`.

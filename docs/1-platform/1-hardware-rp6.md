@@ -15,11 +15,23 @@ kernel `7.2.6` `aarch64`, 2026-12-29) before bringing up Void Linux `aarch64` on
 
 ## Boot Chain and Required Kernel Cmdline
 
-- **Boot mode:** UEFI + BLS (`/boot/efi` FAT32 + `/boot` ext4) passing `fdtdir` / `devicetree` for `rp6`.
+- **Boot mode:** **ROCKNIX / OpenABL** (`abl_signed-SM8550.elf`) reads an Android `boot.img` named `/KERNEL` from
+  the FAT32 boot partition (`p1`).
+- **Exact `KERNEL` image format (verified from `bootimg-args` + `armada-bootimg-update`, 2026-12-29):**
+  1. Payload: `gzip -c vmlinuz` with `qcs8550-retroidpocket-rp6.dtb` appended (`cat dtb >> kernel.gz`).
+  2. `mkbootimg` geometry (header v0):
+     ```text
+     --base 0x10000000 --pagesize 2048 --kernel_offset 0x00008000 --ramdisk_offset 0x06000000 --tags_offset 0x00000100 --header_version 0 --os_version 12.0.0
+     ```
+  3. `--cmdline` must stay **<= 512 bytes** (header-v0 field limit).
+  4. Write atomically to FAT32 (`cp` -> `sync` -> `mv` onto `/boot/efi/KERNEL`).
 - **Required SM8550 cmdline parameters:**
   ```text
   rootwait allow_mismatched_32bit_el0 fw_devlink.strict=1 pcie_ports=compat psi=1 cpufreq.default_governor=schedutil swiotlb=8192
   ```
+- **OpenABL update policy (planned piece, `how: manual`):**
+  - Read-only version tracking integrated into `void-update --check` (reports installed OpenABL version vs upstream release without writing anything).
+  - Explicit manual update tool (never triggered by `xbps-install -Su`): verifies battery level, backs up current `abl` (`backup_abl.sh`), verifies `sha256sum` of `abl_signed-SM8550.elf`, and flashes only on explicit user invocation.
 - **Suspend quirk (SM8550 UFS):** set `/sys/module/ufshcd_core/parameters/uic_cmd_timeout` to `3000` at boot so UIC
   completion survives suspend/resume.
 

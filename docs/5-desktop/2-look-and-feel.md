@@ -9,10 +9,31 @@ Pocket 6.
 ```bash
 sudo xbps-install xfce4-whiskermenu-plugin xfce4-docklike-plugin xfce4-pulseaudio-plugin \
   xfce4-clipman-plugin xfce4-screenshooter xfce4-taskmanager \
-  papirus-icon-theme papirus-folders adwaita-fonts twemoji noto-fonts-ttf python3-Pillow \
+  papirus-icon-theme papirus-folders void-artwork adwaita-fonts twemoji noto-fonts-ttf python3-Pillow \
   xfce4-panel-devel gtk+3-devel gtk-layer-shell python3-gobject upower pulseaudio-utils \
-  firefox
+  NetworkManager bluez firefox
 sudo papirus-folders -C green --theme Papirus-Dark
+```
+
+### NetworkManager, BlueZ and Spanish Locale (`es_MX.UTF-8`)
+
+`quick-settings` queries `NetworkManager` and `BlueZ` over D-Bus; replacing the initial bring-up `dhcpcd` +
+`wpa_supplicant` services matches `void-legion-go2` and makes Wi-Fi/Bluetooth toggles functional:
+
+```bash
+sudo rm -f /var/service/dhcpcd /var/service/wpa_supplicant
+sudo ln -sfn /etc/sv/NetworkManager /var/service/NetworkManager
+sudo ln -sfn /etc/sv/bluetoothd /var/service/bluetoothd
+```
+
+System and Xfce locale (`es_MX.UTF-8`, keeping `en_US.UTF-8` enabled and `.bak` backups):
+
+```bash
+sudo cp -n /etc/default/libc-locales /etc/default/libc-locales.bak
+sudo cp -n /etc/locale.conf /etc/locale.conf.bak
+sudo sed -i 's/^#es_MX\.UTF-8 UTF-8/es_MX.UTF-8 UTF-8/' /etc/default/libc-locales
+sudo xbps-reconfigure -f glibc-locales
+printf 'LANG=es_MX.UTF-8\nLC_COLLATE=C\n' | sudo tee /etc/locale.conf >/dev/null
 ```
 
 ## Theme, Fonts, Cursor, Panels and Terminal (`$HOME`, no root)
@@ -48,6 +69,11 @@ sudo install -Dm644 /tmp/quick-settings.desktop /usr/share/xfce4/panel/plugins/q
 User-side daemon installed at `~/.local/bin/xfce-quick-settings` (requires `gtk-layer-shell`, `python3-gobject`,
 `upower`, `pulseaudio-utils`).
 
+- **SM8550 battery detection fix (`read_battery()`):** on Qualcomm SM8550 (`qcom-battmgr`), the sysfs battery node is
+  `/sys/class/power_supply/battery` (`type=Battery`), not x86 ACPI `BAT*`. `read_battery()` in
+  `~/.local/bin/xfce-quick-settings` was extended to also match any `/sys/class/power_supply/*` entry with
+  `type == "Battery"` (verified returning `(38, 'Discharging')`).
+
 ## Multi-Monitor Layout & External-Primary Panels
 
 In `~/.config/xfce4/mango/config.conf` (validated with `mango -c ~/.config/xfce4/mango/config.conf -p`):
@@ -66,6 +92,10 @@ monitor_rule=name:DSI-1,x:1920,y:0,rr:1
 
 - `libquicksettings.so` (`77264` bytes) and `quick-settings.desktop` installed and loaded by `xfce4-panel`.
 - `~/.local/state/wallpaper-watcher.log` confirms `panel-1`, `panel-2`, and `panel-3` moved to `DP-1`.
+- `void-artwork` provides `void-logo.svg` for Whisker Menu; `NetworkManager` (`connected`, `eth0` + `wlp1s0`) and
+  `BlueZ 5.88` (`bluetoothd`) power the `quick-settings` toggles; `read_battery()` reads
+  `/sys/class/power_supply/battery`.
+- `/etc/locale.conf` = `LANG=es_MX.UTF-8` (`LC_COLLATE=C`), `es_MX.utf8` active in `locale -a`.
 - `firefox-162.0.2_1` installed from official Void `aarch64` repositories.
 
 ## Known Issue

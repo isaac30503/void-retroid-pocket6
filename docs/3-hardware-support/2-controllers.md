@@ -50,8 +50,13 @@ sudo xbps-install libiio acl-progs steam-udev-rules
 ### 3. Desktop controller (`$HOME`, no root)
 
 - Copy `legion-desktop-controller` (from `void-legion-go2/legion/desktop-controller/`) to
-  `~/.local/bin/legion-desktop-controller`, extending its `hidraw` match to accept `000028DE:000012F0` (Retroid
-  Pocket 6 `deck-uhid` PID) alongside `000028DE:000012FB` and `000028DE:00001205`.
+  `~/.local/bin/legion-desktop-controller`, with Retroid Pocket 6 adaptations:
+  - Extend the `hidraw` match to accept `000028DE:000012F0` (`deck-uhid` PID) alongside `000028DE:000012FB` and
+    `000028DE:00001205`.
+  - Taller on-screen keyboard keys for the 5.5" `DSI-1` panel (`button.osk-key` `min-height: 72px`, `.osk-main`
+    `19px`, `.osk-sub` `13px`).
+  - Clear `Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE` across keys in `_on_touch_release()` so tapped keys do
+    not remain stuck in `:hover` highlight under Wayland touch.
 - Install `~/.config/autostart/legion-desktop-controller.desktop` pointing `Exec=` to
   `/home/isaac/.local/bin/legion-desktop-controller`.
 

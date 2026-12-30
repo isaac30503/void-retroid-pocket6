@@ -61,7 +61,9 @@ sudo xbps-install inotify-tools MangoHud-mangoapp
 - **Desktop session restart (`switch-mode-root desktop`):** `restart-lightdm` waited for the outgoing `mango`
   (`waiting for old mango to exit`, total `0.9 s`), preserving `/run/user/1000/wayland-0` and `wayland-0.lock` and
   loading `swaybg` + `xfce-quick-settings` inside `seat0`.
-- **Pending verification:** live test of Steam's "Switch to Desktop" after removing `SIGKILL` on `gamescope-wl`.
+- **Game Mode → Desktop (`Switch to Desktop` from Steam):** verified live (`15:10:08` `steamos-session-select plasma`
+  → `15:10:12` Steam clean `Shutdown` → `15:10:13` `gamescope` clean DRM release → `15:10:14` `lightdm` `0.5 s`,
+  `wayland-0` intact, zero crashes).
 
 ## 4. Troubleshooting
 
@@ -74,11 +76,12 @@ sudo xbps-install inotify-tools MangoHud-mangoapp
     `wl_display_destroy()`, which unlinked the newly created `wayland-0`.
   - *Fix:* Wait event-driven with `timeout 5 pidwait -u "$U" -x mango` (and `gamescope-wl`) in `restart-lightdm`
     between `sv stop lightdm` and `sv start lightdm`.
-- **Hard kernel crash when killing `gamescope-wl` with `SIGKILL` on `DSI-1` (mitigated 2026-12-30, pending re-test):**
+- **Hard kernel crash when killing `gamescope-wl` with `SIGKILL` on `DSI-1` (resolved 2026-12-30):**
   - *Symptom:* Selecting "Switch to Desktop" caused a hard SoC reboot (`last -x`: `tty/7 - crash`; `135` null bytes in
     `steamos-session-select.log`; `60-steam-mode.conf` unchanged).
   - *Fix:* Remove `pkill -KILL` on `gamescope-wl` in `/usr/local/bin/steam-game-mode` (let `gamescope-wl` release
     Qualcomm `msm` DRM cleanly, `SIGTERM` only after 30 s) and `sync` `60-steam-mode.conf` in `switch-mode-root`.
+    Verified live returning cleanly to `xfce-mango` in ~6 s.
 - **Oversized GamepadUI (`300 %`) on `DSI-1`:**
   - *Cause:* `DSI-1` reports its physical size `120x68 mm` at `1920x1080`, so Steam's automatic UI scaling selects
     `--force-device-scale-factor=2.99`.

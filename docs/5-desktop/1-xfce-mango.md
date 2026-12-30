@@ -33,9 +33,11 @@ Verified live after unattended reboot on `retroid-void` (2026-12-30, Void Linux 
      - `env=XDG_CURRENT_DESKTOP,XFCE`, `xwayland_persistence=1`, `us` + `intl` keyboard layout.
      - Monitor rules (validated with `mango -c ~/.config/xfce4/mango/config.conf -p`):
        ```ini
-       monitor_rule=name:DSI-1,width:1080,height:1920,refresh:60,x:1920,y:0,rr:1
+       monitor_rule=name:DSI-1,width:1080,height:1920,refresh:60,rr:1
        monitor_rule=name:^(DP|HDMI)-,x:0,y:0,primary:1
        ```
+       *(Keep `/AutoEnableProfiles=0` and no stale `/Default` profile in Xfce's `displays` Xfconf channel so
+       `xfsettingsd` does not override `DSI-1` back to `1920,0` / `120 Hz` 2 s after `mango` starts.)*
      - Window rules: `xfce4-appfinder` (`650x450` floating), `mango-scratchpad`, `mango-keys`, `screen-share`
        (overlay, no border) and Steam's on-screen keyboard (`offset_y:100`, no border).
 

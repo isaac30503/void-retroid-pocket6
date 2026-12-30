@@ -36,9 +36,19 @@ permissions to `/dev/snd/*` and all firmware blobs load cleanly at boot.
 - **Firmware (`dmesg`):** 0 firmware load errors (`qcom/vpu/vpu30_p4.mbn`, `regulatory.db`, GPU, ADSP, CDSP, WCN7850
   all clean).
 - **Idle RAM after reboot:** `436 MiB / 11 GiB`.
+- **Live DRM test (`tty1`, 2026-12-30):**
+  ```bash
+  gamescope --force-orientation left --prefer-output *,DSI-1 -- vkcube
+  ```
+  Verified live: LunarG `vkcube` renders smoothly via Turnip Adreno 740 inside stock Void `gamescope 3.17.3`
+  (automatically selecting external `DP-1` when docked and falling back to internal `DSI-1`).
 
 ## Troubleshooting
 
+- **`gamescope: unrecognized option '--custom-refresh-rates'`:**
+  - *Cause:* `--custom-refresh-rates` is an Armada-specific patch (`terra-gamescope`), not present in stock Void
+    `gamescope 3.17.3`.
+  - *Fix:* Omit `--custom-refresh-rates` when launching stock `gamescope`.
 - **`aplay -l` reported `no soundcards found` right after install:**
   - *Cause:* `/dev/snd/*` nodes were created on the first boot before `elogind` was installed, leaving `controlC1` /
     `pcmC1*` as `root:root 0600`.

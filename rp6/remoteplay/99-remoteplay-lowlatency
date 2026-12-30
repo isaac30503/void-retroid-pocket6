@@ -1,0 +1,294 @@
+#!/bin/sh
+# Hook por evento de NetworkManager: power_save off y escalera de bandas (6 GHz -> 5 GHz -> base).
+set -eu
+export LC_ALL=C
+
+LADDER_TSV=/etc/NetworkManager/remoteplay-ladder.tsv
+RUN_DIR=/run/remoteplay-ladder
+LOCK_FILE=/run/remoteplay-ladder.lock
+
+iw_bin() {
+    command -v iw 2>/dev/null || echo /usr/bin/iw
+}
+
+disable_ps() {
+    IW=$(iw_bin)
+    [ -x "$IW" ] && "$IW" dev "$1" set power_save off >/dev/null 2>&1 || true
+}
+
+run_ladder() {
+    MODE="$1"
+    IFACE="${2:-}"
+    python3 - "$MODE" "$IFACE" "$LADDER_TSV" "$RUN_DIR" "$LOCK_FILE" <<'PY'
+import fcntl, os, re, shutil, subprocess, sys, time
+
+mode, iface, tsv_path, run_dir, lock_path = sys.argv[1:6]
+IW_BIN = shutil.which("iw") or "/usr/bin/iw"
+C_ENV = dict(os.environ, LC_ALL="C")
+
+def run(cmd):
+    return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=C_ENV)
+
+def unescape_nm(val):
+    return val.replace("\\:", ":").replace("\\\\", "\\")
+
+def get_connections():
+    res = run(["nmcli", "-t", "-f", "UUID,TYPE,NAME", "con", "show"])
+    out = {}
+    for line in res.stdout.splitlines():
+        parts = line.split(":", 2)
+        if len(parts) == 3:
+            out[parts[0]] = (parts[1], unescape_nm(parts[2]))
+    return out
+
+def get_props(uuid, fields, secret=False):
+    cmd = ["nmcli"]
+    if secret:
+        cmd.append("-s")
+    cmd.extend(["-g", ",".join(fields), "con", "show", "uuid", uuid])
+    res = run(cmd)
+    if res.returncode != 0:
+        return None
+    lines = res.stdout.splitlines()
+    while len(lines) < len(fields):
+        lines.append("")
+    return dict(zip(fields, lines[:len(fields)]))
+
+def load_tsv():
+    rows = []
+    if not os.path.exists(tsv_path):
+        return rows
+    with open(tsv_path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if not line:
+                continue
+            parts = line.split("\t")
+            if len(parts) >= 4:
+                rows.append(parts[:4])
+    return rows
+
+def save_tsv(rows):
+    tmp = tsv_path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write("\t".join(r) + "\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, tsv_path)
+
+def scan_freqs_by_ssid(active_iface=""):
+    freqs = {}
+    res = run(["nmcli", "-t", "-f", "FREQ,SSID", "dev", "wifi", "list", "--rescan", "no"])
+    for line in res.stdout.splitlines():
+        if ":" not in line:
+            continue
+        fstr, raw_ssid = line.split(":", 1)
+        ssid = unescape_nm(raw_ssid)
+        if not ssid:
+            continue
+        m = re.search(r"(\d+)", fstr)
+        if m:
+            freqs.setdefault(ssid, set()).add(int(m.group(1)))
+    if active_iface:
+        lres = run([IW_BIN, "dev", active_iface, "link"])
+        ssid_m = re.search(r"^\s*SSID:\s*(.+)$", lres.stdout, re.M)
+        freq_m = re.search(r"^\s*freq:\s*([0-9]+)", lres.stdout, re.M)
+        if ssid_m and freq_m:
+            freqs.setdefault(ssid_m.group(1).strip(), set()).add(int(freq_m.group(1)))
+    return freqs
+
+def current_link_freq(dev):
+    if not dev:
+        return 0
+    lres = run([IW_BIN, "dev", dev, "link"])
+    m = re.search(r"^\s*freq:\s*([0-9]+)", lres.stdout, re.M)
+    return int(m.group(1)) if m else 0
+
+def active_wifi_connections():
+    res = run(["nmcli", "-t", "-f", "UUID,TYPE,DEVICE", "con", "show", "--active"])
+    out = {}
+    for line in res.stdout.splitlines():
+        parts = line.split(":", 2)
+        if len(parts) == 3 and parts[1] == "802-11-wireless":
+            out[parts[0]] = parts[2]
+    return out
+
+def ensure_rung(parent_uuid, parent_name, band, label, prio, conns, rows):
+    for child_uuid, p_uuid, r_band, _ in rows:
+        if p_uuid == parent_uuid and r_band == band and child_uuid in conns:
+            return child_uuid, False
+    child_name = f"{parent_name} ({label})"
+    existing_names = {v[1]: k for k, v in conns.items() if v[0] == "802-11-wireless"}
+    if child_name in existing_names:
+        return existing_names[child_name], False
+    res = run(["nmcli", "connection", "clone", "uuid", parent_uuid, child_name])
+    if res.returncode != 0:
+        return None, False
+    conns_after = get_connections()
+    new_uuid = None
+    for u, (t, n) in conns_after.items():
+        if t == "802-11-wireless" and n == child_name and u not in conns:
+            new_uuid = u
+            break
+    if not new_uuid:
+        return None, False
+    mres = run([
+        "nmcli", "connection", "modify", "uuid", new_uuid,
+        "802-11-wireless.band", band,
+        "connection.autoconnect", "yes",
+        "connection.autoconnect-priority", str(prio),
+        "802-11-wireless.powersave", "2",
+    ])
+    if mres.returncode != 0:
+        run(["nmcli", "connection", "delete", "uuid", new_uuid])
+        return None, False
+    rows.append([new_uuid, parent_uuid, band, child_name])
+    conns[new_uuid] = ("802-11-wireless", child_name)
+    return new_uuid, True
+
+def sync_psk(parent_uuid, child_uuid):
+    p_sec = get_props(parent_uuid, ["802-11-wireless-security.key-mgmt", "802-11-wireless-security.psk"], secret=True)
+    c_sec = get_props(child_uuid, ["802-11-wireless-security.psk"], secret=True)
+    if not p_sec or not c_sec:
+        return
+    km = p_sec["802-11-wireless-security.key-mgmt"]
+    psk = p_sec["802-11-wireless-security.psk"]
+    if km in ("wpa-psk", "sae") and psk and psk != c_sec["802-11-wireless-security.psk"]:
+        run(["nmcli", "connection", "modify", "uuid", child_uuid, "802-11-wireless-security.psk", psk])
+
+def maybe_promote(parent_uuid, dev, target_uuid):
+    if not dev or not target_uuid:
+        return
+    cur_f = current_link_freq(dev)
+    if cur_f == 0 or cur_f >= 5000:
+        return
+    os.makedirs(run_dir, exist_ok=True)
+    stamp = os.path.join(run_dir, f"{parent_uuid}.tried")
+    now = time.time()
+    if os.path.exists(stamp) and (now - os.path.getmtime(stamp)) < 600:
+        return
+    with open(stamp, "w", encoding="utf-8") as f:
+        f.write(str(now))
+    subprocess.Popen(
+        ["nmcli", "connection", "up", "uuid", target_uuid],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True, env=C_ENV,
+    )
+
+def process_base(uuid, name, conns, rows, freqs_map, active_map, migrate_locked):
+    props = get_props(uuid, [
+        "connection.autoconnect",
+        "connection.autoconnect-priority",
+        "802-11-wireless.ssid",
+        "802-11-wireless.mode",
+        "802-11-wireless.band",
+        "802-11-wireless.hidden",
+        "802-11-wireless.powersave",
+    ])
+    if not props:
+        return
+    if props["802-11-wireless.mode"] != "infrastructure":
+        return
+    if props["802-11-wireless.hidden"] == "yes":
+        return
+    if props["connection.autoconnect"] != "yes":
+        return
+    if props["802-11-wireless.powersave"] == "3":
+        run(["nmcli", "connection", "modify", "uuid", uuid, "802-11-wireless.powersave", "0"])
+
+    ssid = props["802-11-wireless.ssid"]
+    band = props["802-11-wireless.band"]
+
+    if migrate_locked and band in ("a", "6GHz"):
+        label = "6 GHz" if band == "6GHz" else "5 GHz"
+        prio = 20 if band == "6GHz" else 10
+        child_uuid, _ = ensure_rung(uuid, name, band, label, prio, conns, rows)
+        if child_uuid:
+            run(["nmcli", "connection", "modify", "uuid", uuid, "802-11-wireless.band", ""])
+            band = ""
+
+    for child_uuid, p_uuid, _, _ in rows:
+        if p_uuid == uuid and child_uuid in conns:
+            sync_psk(uuid, child_uuid)
+
+    if band != "":
+        return
+
+    seen = freqs_map.get(ssid, set())
+    has_5g = any(5000 <= f < 5900 for f in seen)
+    has_6g = any(5900 <= f < 7200 for f in seen)
+
+    promoted_target = None
+    if has_5g:
+        c5, _ = ensure_rung(uuid, name, "a", "5 GHz", 10, conns, rows)
+        if c5:
+            promoted_target = c5
+    if has_6g:
+        c6, _ = ensure_rung(uuid, name, "6GHz", "6 GHz", 20, conns, rows)
+        if c6:
+            promoted_target = c6
+
+    if uuid in active_map and promoted_target:
+        maybe_promote(uuid, active_map[uuid], promoted_target)
+
+os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+with open(lock_path, "w", encoding="utf-8") as lk:
+    fcntl.flock(lk, fcntl.LOCK_EX)
+    conns = get_connections()
+    rows = load_tsv()
+    kept = []
+    for child_uuid, parent_uuid, r_band, child_name in rows:
+        if child_uuid not in conns:
+            continue
+        if parent_uuid not in conns:
+            run(["nmcli", "connection", "delete", "uuid", child_uuid])
+            conns.pop(child_uuid, None)
+            continue
+        kept.append([child_uuid, parent_uuid, r_band, child_name])
+    rows = kept
+    child_uuids = {r[0] for r in rows}
+
+    active_map = active_wifi_connections()
+    scan_dev = iface or next(iter(active_map.values()), "")
+    freqs_map = scan_freqs_by_ssid(scan_dev)
+
+    if mode == "--seed":
+        for u, (ctype, cname) in list(conns.items()):
+            if ctype != "802-11-wireless" or u in child_uuids:
+                continue
+            if cname.endswith(" (5 GHz)") or cname.endswith(" (6 GHz)"):
+                continue
+            process_base(u, cname, conns, rows, freqs_map, active_map, migrate_locked=True)
+    elif mode == "up":
+        cur_uuid = os.environ.get("CONNECTION_UUID", "")
+        if cur_uuid and cur_uuid not in child_uuids and cur_uuid in conns:
+            ctype, cname = conns[cur_uuid]
+            if ctype == "802-11-wireless" and not cname.endswith((" (5 GHz)", " (6 GHz)")):
+                process_base(cur_uuid, cname, conns, rows, freqs_map, active_map, migrate_locked=False)
+
+    save_tsv(rows)
+PY
+}
+
+if [ "${1:-}" = "--seed" ]; then
+    for w in /sys/class/net/*/wireless; do
+        [ -e "$w" ] || continue
+        disable_ps "$(basename "$(dirname "$w")")"
+    done
+    run_ladder --seed ""
+    exit 0
+fi
+
+IFACE="${1:-}"
+ACTION="${2:-}"
+[ -n "$IFACE" ] && [ -d "/sys/class/net/$IFACE/wireless" ] || exit 0
+
+case "$ACTION" in
+    up)
+        disable_ps "$IFACE"
+        run_ladder up "$IFACE"
+        ;;
+    connectivity-change)
+        disable_ps "$IFACE"
+        ;;
+esac

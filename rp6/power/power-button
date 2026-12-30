@@ -1,0 +1,224 @@
+#!/usr/bin/python3 -IS
+# power-button --mode game|desktop [--parent PID] (Retroid Pocket 6 / SM8550):
+#   Toque corto (<2 s) en pmic_pwrkey -> suspender.
+#   Mantener >=2 s -> menú de energía (Steam en Modo Juego, xfce4-session-logout en Escritorio).
+# 100% guiado por eventos: poll() sobre dispositivos POWER_BUTTON=1, pidfd de la sesión,
+# timerfd de reanudación (TFD_TIMER_CANCEL_ON_SET) y timerfd monotónico para pulsación larga.
+# Detecta reanudación de deep sleep vía CLOCK_BOOTTIME - CLOCK_MONOTONIC antes de leer botones,
+# evitando que el propio toque de despertar vuelva a suspender la consola.
+import os, select, signal, struct, sys, time
+
+AFTER_RESUME = 2.0
+HOLD_SECS = 2.0
+EV_KEY, KEY_POWER = 1, 116
+EVENT = struct.Struct("llHHi")
+HOME = os.path.expanduser("~")
+RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+PIDFILE = os.path.join(RUN, "power-button.pid")
+LOG = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "power-button.log")
+STEAM = "/usr/bin/steam"
+
+
+def suspended_total():
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        if os.path.exists(LOG) and os.path.getsize(LOG) > 256 * 1024:
+            os.replace(LOG, LOG + ".old")
+        with open(LOG, "a") as f:
+            f.write(time.strftime("%F %T ") + msg + "\n")
+    except OSError:
+        pass
+
+
+def run(*cmd):
+    log("run: " + " ".join(cmd))
+    try:
+        os.posix_spawnp(cmd[0], cmd, os.environ, setsid=True)
+    except OSError as e:
+        log(f"failed: {e}")
+
+
+def steam_running():
+    try:
+        pid = int(open(os.path.join(HOME, ".steam/steam.pid")).read())
+        return open(f"/proc/{pid}/comm").read().startswith("steam")
+    except (OSError, ValueError):
+        return False
+
+
+def menu(mode):
+    if mode == "desktop":
+        run("xfce4-session-logout")
+    elif steam_running():
+        run(STEAM, "-ifrunning", "steam://longpowerpress")
+    else:
+        log("held without Steam: nothing")
+
+
+def suspend(mode):
+    if mode == "game" and steam_running():
+        run(STEAM, "-ifrunning", "steam://shortpowerpress")
+    else:
+        run("loginctl", "suspend")
+
+
+def marked_devices():
+    out = []
+    for e in sorted(os.listdir("/dev/input")):
+        if not e.startswith("event"):
+            continue
+        dev = "/dev/input/" + e
+        try:
+            rdev = os.stat(dev).st_rdev
+            with open(f"/run/udev/data/c{os.major(rdev)}:{os.minor(rdev)}") as f:
+                if "E:POWER_BUTTON=1\n" in f.read():
+                    out.append(dev)
+        except OSError:
+            pass
+    return out
+
+
+def arm_resume(tfd):
+    os.timerfd_settime(tfd, flags=os.TFD_TIMER_ABSTIME | os.TFD_TIMER_CANCEL_ON_SET,
+                       initial=time.time() + 10 * 365 * 24 * 3600)
+
+
+def arm_hold(tfd, secs):
+    os.timerfd_settime(tfd, flags=0, initial=secs, interval=0.0)
+
+
+def take_over():
+    try:
+        old = int(open(PIDFILE).read())
+        if old != os.getpid() and b"power-button" in open(f"/proc/{old}/cmdline", "rb").read():
+            os.kill(old, signal.SIGTERM)
+    except (OSError, ValueError):
+        pass
+    try:
+        with open(PIDFILE, "w") as f:
+            f.write(str(os.getpid()))
+    except OSError as e:
+        log(f"pid file not written ({e}): continuing")
+
+
+def main():
+    args = sys.argv[1:]
+    mode = None
+    parent = os.getppid()
+    i = 0
+    while i < len(args):
+        if args[i] == "--mode" and i + 1 < len(args):
+            mode = args[i + 1]; i += 2
+        elif args[i] == "--parent" and i + 1 < len(args):
+            parent = int(args[i + 1]); i += 2
+        else:
+            mode = None; break
+    if mode not in ("game", "desktop"):
+        print("usage: power-button --mode game|desktop [--parent PID]", file=sys.stderr)
+        return 2
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+    take_over()
+    buttons = {}
+    for dev in marked_devices():
+        try:
+            buttons[os.open(dev, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)] = dev
+        except OSError as e:
+            log(f"cannot read {dev}: {e}")
+    if not buttons:
+        log("no readable power button (POWER_BUTTON=1): exiting")
+        return 1
+    try:
+        session = os.pidfd_open(parent)
+    except OSError:
+        log("session already ended: exiting")
+        return 0
+    tfd_resume = os.timerfd_create(time.CLOCK_REALTIME, flags=os.TFD_NONBLOCK | os.TFD_CLOEXEC)
+    tfd_hold = os.timerfd_create(time.CLOCK_MONOTONIC, flags=os.TFD_NONBLOCK | os.TFD_CLOEXEC)
+    arm_resume(tfd_resume)
+    poller = select.poll()
+    for fd in list(buttons) + [session, tfd_resume, tfd_hold]:
+        poller.register(fd, select.POLLIN)
+    log(f"started: mode {mode}, devices {' '.join(buttons.values())}, session pid {parent}, hold {HOLD_SECS:.1f}s")
+    last_susp = suspended_total()
+    ignore_until = 0.0
+    pressed = False
+    long_fired = False
+    while True:
+        ready = {fd for fd, _ in poller.poll()}
+        now = time.monotonic()
+        # Comprobar SIEMPRE primero si hubo deep/s2idle suspend (antes de leer KEY_POWER).
+        cur_susp = suspended_total()
+        delta = cur_susp - last_susp
+        if delta > 0.25:
+            last_susp = cur_susp
+            ignore_until = now + AFTER_RESUME
+            pressed = False
+            long_fired = False
+            arm_hold(tfd_hold, 0.0)
+            log(f"resumed (+{delta:.1f}s suspended): presses ignored for {AFTER_RESUME:.0f} s")
+        if session in ready:
+            log("session ended: exiting")
+            return 0
+        if tfd_resume in ready:
+            try:
+                os.read(tfd_resume, 8)
+            except OSError as e:
+                if e.errno == 125:
+                    log(f"clock set / resume timer: presses ignored for {AFTER_RESUME:.0f} s")
+                    ignore_until = max(ignore_until, now + AFTER_RESUME)
+                    pressed = False
+                    long_fired = False
+                    arm_hold(tfd_hold, 0.0)
+            arm_resume(tfd_resume)
+        if tfd_hold in ready:
+            try:
+                os.read(tfd_hold, 8)
+            except BlockingIOError:
+                pass
+            if pressed and not long_fired and now >= ignore_until:
+                long_fired = True
+                log("held: menu")
+                menu(mode)
+        for fd in buttons:
+            if fd not in ready:
+                continue
+            while True:
+                try:
+                    data = os.read(fd, EVENT.size * 32)
+                except BlockingIOError:
+                    break
+                if not data:
+                    break
+                for j in range(0, len(data) - EVENT.size + 1, EVENT.size):
+                    _, _, typ, code, value = EVENT.unpack_from(data, j)
+                    if typ != EV_KEY or code != KEY_POWER:
+                        continue
+                    if value == 1:
+                        if now < ignore_until:
+                            continue
+                        pressed = True
+                        long_fired = False
+                        arm_hold(tfd_hold, HOLD_SECS)
+                    elif value == 0:
+                        arm_hold(tfd_hold, 0.0)
+                        if pressed and not long_fired and now >= ignore_until:
+                            log("press: suspend")
+                            suspend(mode)
+                        pressed = False
+                        long_fired = False
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except BaseException:
+        import traceback
+        log("crashed:\n" + traceback.format_exc())
+        sys.exit(1)

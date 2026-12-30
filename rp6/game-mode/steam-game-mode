@@ -1,0 +1,140 @@
+#!/bin/sh
+# Sesión "Steam (Modo Juego)" para Retroid Pocket 6 (Void Linux aarch64):
+# gamescope DRM (DP-1 externo si está en dock, DSI-1 interno con --force-orientation left) + steamrtarm64.
+# Log: ~/.local/state/steam-game-mode.log
+G=/usr/local/share/xdg-desktop-portal/gamescope-portals
+[ -d "$G" ] && export XDG_DESKTOP_PORTAL_DIR="$G"
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null; then
+    exec dbus-run-session -- "$0" "$@"
+fi
+mkdir -p "$HOME/.local/state"
+: > "$HOME/.local/state/steam-game-mode.log"
+exec >>"$HOME/.local/state/steam-game-mode.log" 2>&1
+date '+== %F %T: entering Game Mode'
+export XDG_CURRENT_DESKTOP=gamescope XDG_SESSION_DESKTOP=gamescope
+
+# Audio: en Xfce arrancan vía /etc/xdg/autostart/; aquí los lanzamos si no corren.
+pw=; wp=; pwp=
+if command -v pipewire >/dev/null && ! pgrep -u "$(id -u)" -x pipewire >/dev/null; then
+    pipewire & pw=$!
+    echo "== audio: pipewire started (pid $pw)"
+fi
+if command -v wireplumber >/dev/null && ! pgrep -u "$(id -u)" -x wireplumber >/dev/null; then
+    wireplumber & wp=$!
+    echo "== audio: wireplumber started (pid $wp)"
+fi
+if command -v pipewire-pulse >/dev/null && ! pgrep -u "$(id -u)" -x pipewire-pulse >/dev/null; then
+    pipewire-pulse & pwp=$!
+    echo "== audio: pipewire-pulse started (pid $pwp)"
+fi
+
+sm=
+if [ -x /usr/lib/steamos-manager ]; then
+    RUST_LOG=info /usr/lib/steamos-manager & sm=$!
+    echo "== user steamos-manager started (pid $sm)"
+fi
+
+pb=
+if [ -x /usr/local/bin/power-button ]; then
+    /usr/local/bin/power-button --mode game & pb=$!
+    echo "== power-button started (pid $pb)"
+fi
+
+export PATH="/usr/local/lib/steam-game-mode/bin:$PATH"
+
+if [ -n "${DISPLAY:-}" ]; then
+    xset s off -dpms 2>/dev/null || true
+    size=$(xdotool getdisplaygeometry 2>/dev/null || true); W=${size% *}; H=${size#* }
+    [ "${W:-0}" -gt 0 ] 2>/dev/null && [ "${H:-0}" -gt 0 ] 2>/dev/null || { W=1920; H=1080; }
+    WINDOW="-f -W $W -H $H -w $W -h $H"
+    SCREEN=""
+    echo "== mode: nested in X ($DISPLAY), ${W}x${H}"
+else
+    WINDOW="--adaptive-sync --force-orientation left --generate-drm-mode fixed --xwayland-count 2 --default-touch-mode 4 --hide-cursor-delay 3000 --fade-out-duration 200"
+    SCREEN="*,DSI-1"
+    export GAMESCOPE_MODE_SAVE_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/gamescope/modes.cfg"
+    export GAMESCOPE_PATCHED_EDID_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/gamescope/edid.bin"
+    mkdir -p "${GAMESCOPE_MODE_SAVE_FILE%/*}"; touch "$GAMESCOPE_MODE_SAVE_FILE" "$GAMESCOPE_PATCHED_EDID_FILE"
+    export STEAM_MULTIPLE_XWAYLANDS=1 SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0 vk_xwayland_wait_ready=false
+    export STEAM_GAMESCOPE_HDR_SUPPORTED=1 STEAM_GAMESCOPE_VRR_SUPPORTED=1 STEAM_GAMESCOPE_NIS_SUPPORTED=1
+    export STEAM_GAMESCOPE_TEARING_SUPPORTED=1 STEAM_GAMESCOPE_HAS_TEARING_SUPPORT=1
+    export STEAM_GAMESCOPE_DYNAMIC_FPSLIMITER=1 STEAM_GAMESCOPE_DYNAMIC_REFRESH_IN_STEAM_SUPPORTED=0
+    export STEAM_GAMESCOPE_FANCY_SCALING_SUPPORT=1 STEAM_GAMESCOPE_COLOR_MANAGED=1 STEAM_GAMESCOPE_VIRTUAL_WHITE=1
+    export STEAM_ENABLE_DYNAMIC_BACKLIGHT=1 STEAM_ENABLE_VOLUME_HANDLER=1 STEAM_DISABLE_AUDIO_DEVICE_SWITCHING=1
+    export SRT_URLOPEN_PREFER_STEAM=1 VKD3D_SWAPCHAIN_LATENCY_FRAMES=3 GAMESCOPE_NV12_COLORSPACE=k_EStreamColorspace_BT601
+    export QT_IM_MODULE=steam GTK_IM_MODULE=Steam
+    export ENABLE_GAMESCOPE_WSI=1
+    GAMESCOPE_LIMITER_FILE="$(mktemp /tmp/gamescope-limiter.XXXXXXXX)"
+    export GAMESCOPE_LIMITER_FILE
+    echo "== mode: direct screen (DRM), output preference: $SCREEN"
+fi
+
+# Teclado
+XKB_DEFAULT_LAYOUT=$(sed -n 's/.*"XkbLayout"[[:space:]]*"\([^"]*\)".*/\1/p' /etc/X11/xorg.conf.d/00-keyboard.conf 2>/dev/null || true)
+XKB_DEFAULT_VARIANT=$(sed -n 's/.*"XkbVariant"[[:space:]]*"\([^"]*\)".*/\1/p' /etc/X11/xorg.conf.d/00-keyboard.conf 2>/dev/null || true)
+if [ -z "$XKB_DEFAULT_LAYOUT" ]; then
+    XKB_DEFAULT_LAYOUT=us
+    XKB_DEFAULT_VARIANT=intl
+fi
+export XKB_DEFAULT_LAYOUT
+[ -n "$XKB_DEFAULT_VARIANT" ] && export XKB_DEFAULT_VARIANT
+
+# Cursor
+CURSOR=$(sed -n 's/.*name="CursorThemeName" type="string" value="\([^"]*\)".*/\1/p' \
+    "${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml" 2>/dev/null || true)
+if [ -n "$CURSOR" ]; then
+    export XCURSOR_THEME="$CURSOR" XCURSOR_SIZE=24
+    INI="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/settings.ini"
+    mkdir -p "${INI%/*}"
+    if grep -q '^gtk-cursor-theme-name=' "$INI" 2>/dev/null; then
+        sed -i "s/^gtk-cursor-theme-name=.*/gtk-cursor-theme-name=$CURSOR/" "$INI"
+    elif grep -q '^\[Settings\]' "$INI" 2>/dev/null; then
+        sed -i "/^\[Settings\]/a gtk-cursor-theme-name=$CURSOR" "$INI"
+    else
+        printf '[Settings]\ngtk-cursor-theme-name=%s\n' "$CURSOR" >> "$INI"
+    fi
+    echo "cursor: $CURSOR"
+fi
+
+# Overlay de rendimiento (mangoapp)
+export STEAM_USE_MANGOAPP=1 STEAM_MANGOAPP_PRESETS_SUPPORTED=1 STEAM_MANGOAPP_HORIZONTAL_SUPPORTED=1
+export STEAM_DISABLE_MANGOAPP_ATOM_WORKAROUND=1
+export MANGOHUD_CONFIGFILE="${XDG_RUNTIME_DIR:-/tmp}/steam-game-mode/mangohud.config"
+mkdir -p "${MANGOHUD_CONFIGFILE%/*}"
+echo "no_display" > "$MANGOHUD_CONFIGFILE"
+
+FIFO="${XDG_RUNTIME_DIR:-/tmp}/steam-game-mode.fifo"
+rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; exec 3<>"$FIFO"
+
+M=; command -v mangoapp >/dev/null && M='mangoapp'
+C=; [ -x /usr/local/bin/steam-loading ] && C='/usr/local/bin/steam-loading'
+P=; [ -n "$C$M" ] && P="( $C${C:+${M:+; }}$M ) & "
+U=; [ -n "${XDG_DESKTOP_PORTAL_DIR:-}" ] && U='dbus-update-activation-environment XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP GAMESCOPE_WAYLAND_DISPLAY XDG_DESKTOP_PORTAL_DIR; '
+
+echo "== $(date '+%F %T'): launching gamescope"
+# shellcheck disable=SC2086
+( gamescope -e $WINDOW ${SCREEN:+-O "$SCREEN"} -- sh -c "${U}${P}steam -steamos3 -steampal -steamdeck -gamepadui -pipewire; pkill -u \$(id -u) -x mangoapp 2>/dev/null || true; echo steam > '$FIFO'"
+  echo gamescope > "$FIFO" ) &
+sub=$!
+read -r who <&3 || who=gamescope
+
+# En SM8550 (driver msm DPU sobre DSI-1), NO matar gamescope-wl con SIGKILL:
+# dejarlo liberar DRM/KMS limpiamente (SIGTERM solo si supera 30 s).
+if [ "$who" = steam ]; then
+    echo "== $(date '+%F %T'): Steam ended; waiting for gamescope to release DRM cleanly"
+    if ! timeout 30 pidwait "$sub" 2>/dev/null; then
+        echo "== $(date '+%F %T'): gamescope still alive after 30 s; sending SIGTERM"
+        pkill -TERM -P "$sub" 2>/dev/null || true
+    fi
+fi
+wait "$sub" 2>/dev/null || true
+exec 3<&-; rm -f "$FIFO"
+[ -n "${GAMESCOPE_LIMITER_FILE:-}" ] && rm -f "$GAMESCOPE_LIMITER_FILE"
+
+echo "== $(date '+%F %T'): end of gamescope; to Xfce"
+[ -n "$pwp" ] && kill "$pwp" 2>/dev/null || true
+[ -n "$wp" ] && kill "$wp" 2>/dev/null || true
+[ -n "$pw" ] && { pkill -P "$pw" 2>/dev/null || true; kill "$pw" 2>/dev/null || true; }
+[ -n "$sm" ] && kill "$sm" 2>/dev/null || true
+[ -n "$pb" ] && kill "$pb" 2>/dev/null || true
+/usr/local/bin/steamos-session-select xfce

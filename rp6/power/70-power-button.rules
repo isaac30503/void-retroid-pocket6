@@ -1,0 +1,2 @@
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="pmic_pwrkey", ENV{POWER_BUTTON}="1", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Power Button", ENV{POWER_BUTTON}="1", TAG+="uaccess"

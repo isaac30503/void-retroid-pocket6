@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Power button
+Name[es]=Botón de encendido
+Comment=Press: suspend; held 2 s: power menu
+Comment[es]=Pulsar: suspender; mantener 2 s: menú de energía
+Exec=/usr/local/bin/power-button --mode desktop
+OnlyShowIn=XFCE;
+NoDisplay=true
+X-XFCE-Autostart-Override=true

@@ -1,0 +1,36 @@
+#!/bin/sh
+U=${1:?usage: restart-lightdm UID}
+F=/run/systemd/users/$U
+R=/run/user/$U
+L=/run/switch-mode.log
+t0=$(date +%s.%N)
+log() { echo "$(date +%T.%N | cut -c1-12) $*" >> "$L"; }
+graphical() {
+    for s in $(sed -n 's/^SESSIONS=//p' "$F" 2>/dev/null); do
+        grep -q '^SEAT=seat0' "/run/systemd/sessions/$s" 2>/dev/null && return 0
+    done
+    return 1
+}
+log "stop lightdm"
+sv stop lightdm >/dev/null 2>&1
+# Esperar guiado por eventos a que el compositor anterior termine su limpieza (wl_display_destroy / DRM)
+for c in mango gamescope-wl; do
+    if pgrep -u "$U" -x "$c" >/dev/null 2>&1; then
+        log "waiting for old $c to exit"
+        timeout 5 pidwait -u "$U" -x "$c" 2>/dev/null || true
+    fi
+done
+end=$(( $(date +%s) + 10 ))
+while [ -e "$F" ]; do
+    if ! graphical; then
+        grep -q '^SESSIONS=.' "$F" 2>/dev/null && { log "another session remains: no cleanup"; break; }
+    fi
+    r=$(( end - $(date +%s) )); [ "$r" -gt 0 ] || { log "10 s cap waiting for elogind"; break; }
+    inotifywait -qq -t "$r" -e close_write -e moved_to -e delete /run/systemd/users /run/systemd/sessions 2>/dev/null || true
+done
+if [ ! -e "$F" ] && [ -d "$R" ]; then
+    log "user closed; waiting for elogind to delete $R"
+    timeout 5 inotifywait -qq -e delete_self "$R" 2>/dev/null || true
+fi
+log "start lightdm ($(awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}') s)"
+exec sv start lightdm >/dev/null 2>&1

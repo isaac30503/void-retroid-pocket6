@@ -1,0 +1,40 @@
+#!/bin/sh
+# Aplica calibración simétrica 10%-70% (thumbgrips) al módulo rsinput de Retroid Pocket 6.
+P=/sys/module/rsinput/parameters
+[ -d "$P" ] || exit 0
+
+set_p() { [ -w "$P/$1" ] && printf '%s\n' "$2" > "$P/$1"; }
+
+set_p axis_leftx_antideadzone 72
+set_p axis_leftx_center -36
+set_p axis_leftx_deadzone 72
+set_p axis_leftx_max 717
+set_p axis_leftx_min -717
+
+set_p axis_lefty_antideadzone 72
+set_p axis_lefty_center 91
+set_p axis_lefty_deadzone 72
+set_p axis_lefty_max 717
+set_p axis_lefty_min -717
+
+set_p axis_rightx_antideadzone 72
+set_p axis_rightx_center -34
+set_p axis_rightx_deadzone 72
+set_p axis_rightx_max 717
+set_p axis_rightx_min -717
+
+set_p axis_righty_antideadzone 72
+set_p axis_righty_center 14
+set_p axis_righty_deadzone 72
+set_p axis_righty_max 717
+set_p axis_righty_min -717
+
+set_p trigger_left_antideadzone 45
+set_p trigger_left_deadzone 45
+set_p trigger_left_max 1470
+
+set_p trigger_right_antideadzone 45
+set_p trigger_right_deadzone 45
+set_p trigger_right_max 1468
+
+set_p update_params 1

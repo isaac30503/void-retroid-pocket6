@@ -1,0 +1,75 @@
+diff --git a/steamos-manager/src/hardware.rs b/steamos-manager/src/hardware.rs
+index efd99df..6a8cac7 100644
+--- a/steamos-manager/src/hardware.rs
++++ b/steamos-manager/src/hardware.rs
+@@ -38,6 +38,7 @@ static DEVICE_CONFIG: OnceCell<Option<DeviceConfig>> = OnceCell::const_new();
+ const SYS_VENDOR_PATH: &str = "/sys/class/dmi/id/sys_vendor";
+ const BOARD_NAME_PATH: &str = "/sys/class/dmi/id/board_name";
+ const PRODUCT_NAME_PATH: &str = "/sys/class/dmi/id/product_name";
++const DT_COMPATIBLE_PATH: &str = "/proc/device-tree/compatible";
+ #[cfg(not(test))]
+ const DEVICE_CONFIG_PATH: &str = "/usr/share/steamos-manager/devices";
+ #[cfg(test)]
+@@ -125,6 +126,7 @@ pub(crate) struct BatteryChargeLimitConfig {
+ #[derive(Clone, Deserialize, Debug)]
+ pub(crate) struct DeviceMatch {
+     pub dmi: Option<DmiMatch>,
++    pub dt_compatible: Option<String>,
+     pub device: String,
+     pub variant: String,
+     pub friendly_name: Option<String>,
+@@ -215,6 +217,17 @@ async fn try_read_to_string<S: AsRef<Path>>(path: S) -> std::io::Result<Option<S
+ impl DeviceConfig {
+     pub(crate) async fn device_match(&self) -> Result<Option<&'_ DeviceMatch>> {
+         let Some(sys_vendor) = try_read_to_string(path(SYS_VENDOR_PATH)).await? else {
++            let Some(dt_compat) = try_read_to_string(path(DT_COMPATIBLE_PATH)).await? else {
++                return Ok(None);
++            };
++            let compatibles: Vec<&str> = dt_compat.split('\0').filter(|c| !c.is_empty()).collect();
++            for device in &self.device {
++                if let Some(expected) = &device.dt_compatible {
++                    if compatibles.iter().any(|c| *c == expected.as_str()) {
++                        return Ok(Some(device));
++                    }
++                }
++            }
+             return Ok(None);
+         };
+         let sys_vendor = sys_vendor.trim_end();
+diff --git a/steamos-manager/src/manager/user.rs b/steamos-manager/src/manager/user.rs
+index 879e083..e1fa69f 100644
+--- a/steamos-manager/src/manager/user.rs
++++ b/steamos-manager/src/manager/user.rs
+@@ -2184,6 +2184,7 @@ mod test {
+                     board_name: Some(String::from("Galileo")),
+                     product_name: None,
+                 }),
++                dt_compatible: None,
+                 device: String::from("steam_deck"),
+                 variant: String::from("Galileo"),
+                 friendly_name: Some(String::from("Steam Deck")),
+diff --git a/steamos-manager/src/power.rs b/steamos-manager/src/power.rs
+index 5255428..d276e27 100644
+--- a/steamos-manager/src/power.rs
++++ b/steamos-manager/src/power.rs
+@@ -68,6 +68,7 @@ const TDP_LIMIT2: &str = "power2_cap";
+ const SB_PATHS: &[&str] = &[
+     "/sys/bus/platform/drivers/acpi-battery/PNP0C0A:00/firmware_node/power_supply",
+     "/sys/bus/acpi/drivers/battery/PNP0C0A:00/power_supply",
++    "/sys/class/power_supply",
+ ];
+ #[cfg(test)]
+ const SB_PATHS: &[&str] = &["power_supply", "power_supply_legacy"];
+@@ -677,7 +678,11 @@ async fn find_battery_charge_path() -> Result<PathBuf> {
+                     Err(e) => return Err(e.into()),
+                 };
+                 while let Some(entry) = dir.next_entry().await? {
+-                    if !entry.file_type().await?.is_dir() {
++                    if !tokio::fs::metadata(entry.path())
++                        .await
++                        .map(|m| m.is_dir())
++                        .unwrap_or(false)
++                    {
+                         continue;
+                     }
+                     let path = entry.path();

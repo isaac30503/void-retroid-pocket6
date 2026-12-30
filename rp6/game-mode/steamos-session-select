@@ -1,0 +1,44 @@
+#!/bin/sh
+# steamos-session-select — cambia entre Modo Juego y Xfce (sin contraseña vía switch-mode-root).
+mkdir -p "$HOME/.local/state"
+LOG="$HOME/.local/state/steamos-session-select.log"
+exec 2>>"$LOG"
+echo "$(date '+%F %T') called with '$*' from ${XDG_SESSION_DESKTOP:-?} (parent: $(ps -o comm= -p $PPID))" >> "$LOG"
+case "${1:-gamescope}" in
+    gamescope)               mode=game ;;
+    plasma*|desktop|xfce)    mode=desktop ;;
+    *) echo "!! Unknown session '$1'" >> "$LOG"; exit 1 ;;
+esac
+
+close_desktop_steam() {
+    pgrep -u "$(id -u)" -x steam >/dev/null || return 0
+    echo "   closing desktop Steam (steam -shutdown)" >> "$LOG"
+    steam -shutdown >/dev/null 2>&1 &
+    if timeout 30 pidwait -u "$(id -u)" -x steam 2>/dev/null; then
+        echo "   Steam closed cleanly" >> "$LOG"
+    else
+        echo "   !! Steam did not close in 30 s; switching anyway" >> "$LOG"
+    fi
+}
+
+if sudo -n /usr/local/bin/switch-mode-root --check 2>/dev/null; then
+    if [ "${XDG_SESSION_DESKTOP:-}" = "gamescope" ]; then
+        [ "$mode" = desktop ] || exit 0
+        if pgrep -u "$(id -u)" -x gamescope-wl >/dev/null; then
+            echo "   closing Steam; steam-game-mode will switch when it ends" >> "$LOG"
+            steam -shutdown >/dev/null 2>&1 &
+        else
+            echo "   switch-mode-root desktop" >> "$LOG"
+            # shellcheck disable=SC2024  # LOG is owned by the calling user
+            sudo -n /usr/local/bin/switch-mode-root desktop >> "$LOG" 2>&1
+        fi
+    elif [ "$mode" = game ]; then
+        close_desktop_steam
+        echo "   switch-mode-root game" >> "$LOG"
+        # shellcheck disable=SC2024  # LOG is owned by the calling user
+        sudo -n /usr/local/bin/switch-mode-root game >> "$LOG" 2>&1
+    fi
+    exit 0
+fi
+echo "!! switch-mode-root not available" >> "$LOG"
+exit 1

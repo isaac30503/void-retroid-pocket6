@@ -1,0 +1,23 @@
+#!/bin/sh
+D=/etc/xdg/lightdm/lightdm.conf.d/60-steam-mode.conf
+[ -e /run/system-shutting-down ] && exit 0
+case "$1" in
+    --check)            [ -f "$D" ]; exit $? ;;
+    game)               s=steam-game-mode-direct ;;
+    desktop)            if [ -f /usr/share/wayland-sessions/xfce-mango.desktop ]; then s=xfce-mango; else s=xfce-wayland; fi ;;
+    desktop-mango)      s=xfce-mango ;;
+    desktop-x11)        s=xfce ;;
+    *) echo "usage: switch-mode-root game|desktop|desktop-mango|desktop-x11" >&2; exit 2 ;;
+esac
+[ -f "$D" ] || exit 1
+sed -i "s/^autologin-session=.*/autologin-session=$s/" "$D"
+sync "$D"
+if pgrep -x steam >/dev/null 2>&1; then
+    for _u in $(ps -o user= -C steam | sort -u); do
+        _p=$(pgrep -u "$_u" -x steam | head -1)
+        _e=$(tr '\0' '\n' < /proc/$_p/environ 2>/dev/null | grep -E '^(HOME|USER|LOGNAME|DISPLAY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS)=' | tr '\n' ' ')
+        chpst -u "$_u" env -i PATH=/usr/bin:/bin $_e /usr/bin/steam -shutdown </dev/null >/dev/null 2>&1 &
+    done
+    timeout 20 pidwait -x steam 2>/dev/null || true
+fi
+sv once mode-switch

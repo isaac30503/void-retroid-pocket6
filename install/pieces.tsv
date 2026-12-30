@@ -19,3 +19,21 @@
 #             grep:<file>:<regex> or xbps-local:<package>. "-" only for a manual setting nothing on disk proves
 #   undo      how it is undone (--remove, rm, via, a command, or "base system: not undone")
 id	machines	stage	how	installer	doc	sources	installs	undo
+repo-tools	R	-	tool	-	docs/README.md	lib/ install/pieces.tsv install/pieces.py install/verify.sh	-	tool: not installed
+audit-void-arm	R	-	tool	-	docs/README.md	common/agent/audit-void-arm.sh	-	tool: not installed
+ufs-migration	R	-	tool	-	docs/1-platform/3-ufs-migration.md	rp6/ufs/	-	tool: not installed
+base-microsd	R	1	manual	-	docs/2-base-system/1-microsd-bringup.md	-	/etc/rc.local grep:/etc/rc.local:uic_cmd_timeout /boot/efi	base system: not undone
+boot-plymouth	R	2	manual	-	docs/1-platform/2-boot-plymouth.md	-	/etc/dracut.conf.d/	dracut without plymouth
+graphics-audio	R	3	manual	-	docs/3-hardware-support/1-graphics-audio.md	-	/usr/share/alsa/ucm2/AYN/Odin2/HiFi.conf	base hardware: not undone
+controllers	R	4	manual	-	docs/3-hardware-support/2-controllers.md	rp6/controllers/	/var/service/inputplumber /etc/inputplumber/devices.d/50-retroid_pocket6.yaml /usr/local/bin/apply-rsinput-calibration /etc/udev/rules.d/90-rsinput-calibration.rules	rm /var/service/inputplumber
+desktop-mango	R	5	manual	-	docs/5-desktop/1-xfce-mango.md	-	/usr/local/bin/startxfce4-mango /var/service/lightdm	switch to desktop-x11
+desktop-look	R	6	manual	-	docs/5-desktop/2-look-and-feel.md	-	~/.bashrc.d/99-exec-fish.sh	revert theme in xfce4-settings
+fex-emu	R	7	manual	-	docs/6-game-mode/1-fex-emu.md	-	/usr/bin/FEX /usr/share/guestos/fex-mesa /usr/share/fex-emu/Config.json /proc/sys/fs/binfmt_misc/FEX-x86_64	remove FEX binaries and fstab mount
+steam-arm64	R	8	manual	-	docs/6-game-mode/2-steam-arm64.md	-	/usr/bin/steam ~/.local/share/Steam/steamrtarm64/steam ~/.local/share/Steam/compatibilitytools.d/proton-cachyos-slr/compatibilitytool.vdf ~/.local/share/Steam/compatibilitytools.d/proton-cachyos-slr/.version	rm /usr/bin/steam
+game-mode	R	9	manual	-	docs/6-game-mode/3-game-mode-and-switch.md	rp6/game-mode/	/usr/local/bin/steam-game-mode /usr/local/bin/steamos-session-select /usr/local/bin/switch-mode-root /usr/local/lib/switch-mode/restart-lightdm /var/service/mode-switch	rm /var/service/mode-switch
+remoteplay-parity	R	10	root	rp6/remoteplay/install-remoteplay.sh	docs/6-game-mode/4-power-parity-and-decky.md	rp6/remoteplay/	/var/service/earlyoom /etc/udev/rules.d/99-qcom-iris-video.rules /dev/video-enc0 /dev/video-dec0 /etc/NetworkManager/conf.d/99-zzz-remoteplay-wifi.conf /etc/NetworkManager/dispatcher.d/99-remoteplay-lowlatency /etc/sysctl.d/98-remoteplay.conf grep:/usr/share/applications/steam.desktop:-steamdeck	--remove
+power-button	R	11	root	rp6/power/install-power-button.sh	docs/6-game-mode/4-power-parity-and-decky.md	rp6/power/	/usr/local/bin/power-button /etc/udev/rules.d/70-power-button.rules /etc/elogind/logind.conf.d/50-power-button.conf /etc/xdg/autostart/power-button.desktop	--remove
+steamos-manager	R	12	root	rp6/steamos-manager/install-steamos-manager.sh	docs/6-game-mode/4-power-parity-and-decky.md	rp6/steamos-manager/	/usr/lib/steamos-manager /usr/bin/steamosctl /usr/share/steamos-manager/devices/retroid-pocket-6.toml /var/service/steamos-manager	--remove
+systemd-compat	R	13	root	common/systemd-compat/install-systemd-compat.sh	docs/6-game-mode/4-power-parity-and-decky.md	common/systemd-compat/	/usr/local/lib/systemd-compat/compat.sh /usr/bin/systemctl /usr/bin/journalctl /usr/bin/systemd-run /usr/bin/systemd-inhibit /etc/systemd-compat/units.d/50-void-rp6.conf /etc/elogind/system-sleep/systemd-compat	--remove
+decky-arm64	R	14	root	common/steam/install-decky-arm64.sh	docs/6-game-mode/4-power-parity-and-decky.md	common/steam/install-decky-arm64.sh	~/homebrew/services/PluginLoader ~/.steam/steam/.cef-enable-remote-debugging /home/deck /var/service/decky	--remove
+lsfg-vk-arm64	R	15	user	common/steam/install-lsfg-vk-arm64.sh	docs/6-game-mode/4-power-parity-and-decky.md	common/steam/install-lsfg-vk-arm64.sh	~/.local/lib/liblsfg-vk.so ~/.local/share/vulkan/implicit_layer.d/VkLayer_LS_frame_generation.json	--remove

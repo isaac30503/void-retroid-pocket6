@@ -1,0 +1,12 @@
+[[device]]
+dt_compatible = "retroidpocket,rp6"
+device = "retroid_pocket_6"
+variant = "rp6"
+friendly_name = "Retroid Pocket 6"
+
+[battery_charge_limit]
+suggested_minimum_limit = 20
+method = "acpi_sb"
+
+[inputplumber]
+target_devices = ["deck-uhid", "keyboard"]

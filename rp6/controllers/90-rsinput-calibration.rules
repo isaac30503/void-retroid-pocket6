@@ -1,0 +1,2 @@
+# Aplica la calibración rsinput automáticamente al cargar el módulo del mando (Retroid Pocket 6).
+ACTION=="add", SUBSYSTEM=="module", KERNEL=="rsinput", RUN+="/usr/local/bin/apply-rsinput-calibration"

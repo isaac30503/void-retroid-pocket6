@@ -108,3 +108,8 @@ with a minimal 2-file patch for ARM64 Device Tree hardware:
     `systemd-inhibit`, solid `#95FF00` (`[149, 255, 0]`, brightness `30`).
 - `systemd-compat`: `systemctl is-system-running` → `offline`, `systemd-inhibit --list` OK, `inputplumber.service` active,
   `0` unhandled calls in `/run/systemd-compat/requests.log`.
+- **Volume buttons & audio:** verified live after fixing `method = "acpi_sb"` and
+  `target_devices = ["deck-uhid", "keyboard"]` in `retroid-pocket-6.toml` (`InputPlumber` `TargetDevices` keeps both
+  `gamepad0` and `keyboard0`, restoring `gpio-keys` Volume Up alongside `pmic_resin` Volume Down). If Steam UI
+  navigation sounds stall after hitting `0 %` volume (while PipeWire `Speaker` remains unmuted and functional),
+  restarting Steam restores `steamwebhelper` audio cleanly.

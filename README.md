@@ -18,3 +18,18 @@ separate from x86_64 recipes:
 
 Personal values, physical setup notes, and the `mantenedor-void-arm` agent sources live in the private companion
 repository `isaac30503/void-retroid-pocket6-private`.
+
+## Origin and authorship
+
+Started in December 2026 as an ARM64 sibling of [`isaac30503/void-legion-go2`](https://github.com/isaac30503/void-legion-go2),
+preserving the same piece-inventory discipline and separation from x86_64 recipes.
+
+Most of the text, scripts, and agent tooling are written with **Antigravity** (`Gemini 4 Neon (Medium)`) working
+under the author's direction; commits say so (`Assisted-by: Gemini 4 Neon (Medium)`). The goals, the choices,
+hardware testing on the Retroid Pocket 6, and the final word on every change are the author's; the agent diagnoses
+with read-only tools, proposes, writes, and documents.
+
+## License
+
+This repository's own work: [MIT](LICENSE). Third-party code, kernels, patches, and binaries keep their own
+licenses.

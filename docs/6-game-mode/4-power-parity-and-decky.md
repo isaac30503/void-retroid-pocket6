@@ -93,4 +93,11 @@ with a minimal 2-file patch for ARM64 Device Tree hardware:
 - `steamos-manager`: `com.steampowered.SteamOSManager1` active on system bus (`boolean true`), `ftrace`, `inputplumber`,
   `sysfs-writer`, and `ds-inhibitor` started cleanly.
 - Decky Loader: `Decky Loader v3.3.1` listening on `127.0.0.1:1337`, `Hot reload enabled`.
-- `systemd-compat`: `systemctl is-system-running` → `offline`, `systemd-inhibit --list` OK, `inputplumber.service` active.
+- Hooandee plugins verified live on `retroid-void`:
+  - **Panel de Control `v0.121.0`:** `generic_arm` (`qualcomm`), TDP `arm-frequency-levels` (`1..10`), fan
+    `generic-pwm`, battery charge limit (`ok=true`), InputPlumber controller (`discover_composite ok=true`, `19`
+    capabilities) via `systemd-compat`.
+  - **Colores `v0.35.3`:** `MultiSysfsRgbDevice` on `/sys/class/leds/rgb:l1`, `native suspend monitor ready` via
+    `systemd-inhibit`, solid `#95FF00` (`[149, 255, 0]`, brightness `30`).
+- `systemd-compat`: `systemctl is-system-running` → `offline`, `systemd-inhibit --list` OK, `inputplumber.service` active,
+  `0` unhandled calls in `/run/systemd-compat/requests.log`.

@@ -62,8 +62,8 @@ with a minimal 2-file patch for ARM64 Device Tree hardware:
   `/sys/class/power_supply/battery/charge_control_end_threshold`.
 - Device profile `/usr/share/steamos-manager/devices/retroid-pocket-6.toml`:
   - Matches `dt_compatible = "retroidpocket,rp6"`.
-  - Enables `[battery_charge_limit]` (`suggested_minimum_limit = 20`, `method = "acpi-sb"`) and `[inputplumber]`
-    (`target_devices = ["deck-uhid", "keyboard", "mouse"]`).
+  - Enables `[battery_charge_limit]` (`suggested_minimum_limit = 20`, `method = "acpi_sb"`) and `[inputplumber]`
+    (`target_devices = ["deck-uhid", "keyboard"]` — `keyboard` is required so `gpio-keys` Volume Up keeps working).
 - Installed without systemd/sddm units; runit service `/var/service/steamos-manager` mounts `tracefs` and runs
   `/usr/lib/steamos-manager -r` (log: `/var/log/steamos-manager/current`), while `/usr/local/bin/steam-game-mode`
   launches the user instance on the session bus. `speech-dispatcher` marked `manual` in `xbps-pkgdb`.

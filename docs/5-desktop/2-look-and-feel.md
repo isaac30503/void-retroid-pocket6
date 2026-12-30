@@ -11,7 +11,7 @@ sudo xbps-install xfce4-whiskermenu-plugin xfce4-docklike-plugin xfce4-pulseaudi
   xfce4-clipman-plugin xfce4-screenshooter xfce4-taskmanager \
   papirus-icon-theme papirus-folders void-artwork adwaita-fonts twemoji noto-fonts-ttf python3-Pillow \
   xfce4-panel-devel gtk+3-devel gtk-layer-shell python3-gobject upower pulseaudio-utils \
-  NetworkManager bluez firefox fastfetch
+  NetworkManager bluez firefox fastfetch swaybg
 sudo papirus-folders -C green --theme Papirus-Dark
 ```
 
@@ -34,6 +34,7 @@ sudo cp -n /etc/locale.conf /etc/locale.conf.bak
 sudo sed -i 's/^#es_MX\.UTF-8 UTF-8/es_MX.UTF-8 UTF-8/' /etc/default/libc-locales
 sudo xbps-reconfigure -f glibc-locales
 printf 'LANG=es_MX.UTF-8\nLC_COLLATE=C\n' | sudo tee /etc/locale.conf >/dev/null
+LC_ALL=es_MX.UTF-8 xdg-user-dirs-update --force   # align ~/Escritorio, ~/Imágenes, etc. if first login ran in en_US
 ```
 
 ## Theme, Fonts, Cursor, Panels and Terminal (`$HOME`, no root)
@@ -90,17 +91,27 @@ monitor_rule=name:DSI-1,x:1920,y:0,rr:1
 ```
 
 - External `DP-1` sits on the left (`0,0`, primary); internal `DSI-1` sits on the right (`1920,0`, rotated 90°).
-- `~/.local/bin/wallpaper-watcher` detects `DSI-` as an internal panel and automatically moves `panel-1`, `panel-2`,
-  and `panel-3` onto `DP-1` when docked (and back to `DSI-1` when undocked).
+- `~/.local/bin/wallpaper-watcher` detects `DSI-` as an internal panel, automatically moves `panel-1`, `panel-2`,
+  and `panel-3` onto `DP-1` when docked (and back to `DSI-1` when undocked), and renders wallpapers on all active
+  outputs via `swaybg` (`swaybg-1.2.2_1`, official Void `aarch64`):
+  - Watches `xfce4-desktop` in `Xfconf` (`/backdrop/`, event-driven) so `xfdesktop-settings` and `theme-switch`
+    apply immediately on both `DP-1` and rotated `DSI-1` (`Transform: 90`).
+  - Intercepts unpatched Thunar writes to `/backdrop/screen0/monitorUnknown/workspace0/{last-image,image-style}`,
+    propagates them to the focused output (from `mmsg get focusing-client`), and resets `monitorUnknown/workspace0/last-image`
+    so picking the same image again still emits `property-changed` — zero patched packages to compile or hold.
 
 ## Check (Verified 2026-12-30)
 
 - `libquicksettings.so` (`77264` bytes) and `quick-settings.desktop` installed and loaded by `xfce4-panel`.
-- `~/.local/state/wallpaper-watcher.log` confirms `panel-1`, `panel-2`, and `panel-3` moved to `DP-1`.
+- `~/.local/state/wallpaper-watcher.log` confirms `watching 2 screens (backend=swaybg)`, `swaybg applied` on `DP-1`
+  and `DSI-1`, Thunar propagation (`thunar monitorUnknown -> monitorDSI-1` / `monitorDP-1`), and `panel-1`/`2`/`3`
+  on `DP-1`.
 - `void-artwork` provides `void-logo.svg` for Whisker Menu; `NetworkManager` (`connected`, `eth0` + `wlp1s0`) and
   `BlueZ 5.88` (`bluetoothd`) power the `quick-settings` toggles; `read_battery()` reads
   `/sys/class/power_supply/battery`.
-- `/etc/locale.conf` = `LANG=es_MX.UTF-8` (`LC_COLLATE=C`), `es_MX.utf8` active in `locale -a`.
+- `/etc/locale.conf` = `LANG=es_MX.UTF-8` (`LC_COLLATE=C`), `es_MX.utf8` active in `locale -a`, and
+  `~/.config/user-dirs.locale` = `es_MX` (`~/Escritorio`, `~/Descargas`, `~/Documentos`, `~/Imágenes`, `~/Música`,
+  `~/Plantillas`, `~/Proyectos`, `~/Público`, `~/Vídeos`).
 - `fastfetch-2.73.1_1` greeting (`Retroid Pocket 6`, `sm8550`, `Turnip Adreno 740`, both displays and battery) +
   `bash` → `fish` via `~/.bashrc.d/99-exec-fish.sh` + CRT green `xfce4-terminal` (`#102010` / `#88A827` / `#F4FFD1`).
 - `firefox-162.0.2_1` installed from official Void `aarch64` repositories.
@@ -113,11 +124,15 @@ monitor_rule=name:DSI-1,x:1920,y:0,rr:1
     arrow on each launcher.
   - *Fix:* Remove duplicate `.desktop` files in `~/.config/xfce4/panel/launcher-{13..16}/` (keep one per launcher) and
     reset `/plugins/plugin-1{3..6}/items` with `xfconf-query`.
-- **Wallpaper scaling on rotated `DSI-1` in `xfdesktop 4.20.3`:**
-  - *Symptom:* On `DSI-1` (`Transform: 90`), `image-style=5` (*Zoomed*) over-zooms the wallpaper and `image-style=3`
-    (*Stretched*) stretches it vertically.
-  - *Empirical cause (`Libxfce4windowing.Screen` / `XfwMonitor`):* `DSI-1` reports `logical=1920x1080` but
-    `phys=1080x1920` (unrotated native portrait). `xfdesktop 4.20.3` sizes the backdrop buffer from
-    `physical_geometry` rather than `logical_geometry`.
-  - *Planned fix:* Delegate rotated-output wallpaper rendering to `swaybg` (`swaybg-1.2.2_1`, official Void `aarch64`)
-    synced from `wallpaper-watcher`, or patch `xfdesktop` to use `logical_geometry`.
+- **Wallpaper scaling on rotated `DSI-1` (`xfdesktop 4.20.3`) and Thunar `monitorUnknown` (resolved 2026-12-30):**
+  - *Cause:* On `DSI-1` (`Transform: 90`), `xfdesktop 4.20.3` sizes its backdrop from `physical_geometry`
+    (`1080x1920`) instead of `logical_geometry` (`1920x1080`), over-zooming/stretching wallpapers; unpatched Thunar on
+    Wayland writes "Set as wallpaper" to `/backdrop/screen0/monitorUnknown/workspace0/last-image`.
+  - *Fix:* Install `swaybg` (`swaybg-1.2.2_1`) and let `~/.local/bin/wallpaper-watcher` drive `swaybg` per active DRM
+    output from `Xfconf` while propagating `monitorUnknown` to the focused monitor via `mmsg get focusing-client`.
+    Both `xfdesktop-settings` and Thunar work on `DP-1` and `DSI-1` with no patched packages.
+- **Mixed English/Spanish XDG folders after switching to `es_MX.UTF-8`:**
+  - *Cause:* First graphical login ran before `/etc/locale.conf` was switched to `es_MX.UTF-8`, leaving
+    `~/.config/user-dirs.locale` at `en_US`.
+  - *Fix:* Move any existing files (e.g. `~/Pictures/*` → `~/Imágenes/`), `rmdir` the empty English directories, and
+    run `LC_ALL=es_MX.UTF-8 xdg-user-dirs-update --force`.

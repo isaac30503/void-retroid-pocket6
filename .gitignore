@@ -1,0 +1,27 @@
+# Real values for the @PLACEHOLDERS@ (MACs, UUIDs, SSID, Steam account id…). Never commit.
+local.env
+local.env.*
+!/local.env.example
+# local.env.age lives in the PRIVATE companion repository (void-retroid-pocket6-private); here it is only a cache
+/.local.env.stamp
+# Rendered copies made by install scripts from templates + local.env
+/build/
+/build.*/
+# Editor / Python leftovers
+*.bak
+__pycache__/
+*.pyc
+# Large binaries, images, firmware blobs, FEX rootfs and local xbps packages: never in git.
+*.xbps
+*.xbps.sig*
+*.img
+*.img.zst
+*.squashfs
+*.erofs
+*.tar.gz
+*.tar.zst
+*.mbn
+*.mbn.xz
+*.dtb
+/rp6/firmware/
+/rp6/fex-rootfs/

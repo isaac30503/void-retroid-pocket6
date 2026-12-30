@@ -1,0 +1,21 @@
+# pieces.tsv — EVERYTHING this repository installs and keeps, one piece per line.
+# The maintenance agent (mantenedor-void-arm) reads it as the list of what to maintain; install/verify.sh enforces it
+# (every tracked file of common/, rp6/, lib/ and install/ belongs to a piece; each installer is where its "how" says);
+# common/agent/audit-void-arm.sh checks on the machine that what its pieces install is there.
+# A new piece, or a piece that moves: change this file in the same commit (verify.sh fails otherwise).
+#
+# Columns, separated by TABs ("-" = none); one piece per function, as an xbps package (each file has one owner):
+#   id        short name
+#   machines  R (Retroid Pocket 6): where it is installed
+#   stage     stage of docs/reinstall.md and install/install.sh; "-" for tools
+#   how       root | user   run directly at that stage
+#             manual        by hand, as its page says
+#             via:<id>      installed by the installer of piece <id>
+#             tool          not installed (diagnostics, generators, the repository's own tools)
+#   installer the repository path that installs it
+#   doc       its page in docs/
+#   sources   repository paths that belong to it (a folder ends in /), space-separated
+#   installs  what proves it is installed, space-separated: paths (~ = home; * = pattern; no spaces),
+#             grep:<file>:<regex> or xbps-local:<package>. "-" only for a manual setting nothing on disk proves
+#   undo      how it is undone (--remove, rm, via, a command, or "base system: not undone")
+id	machines	stage	how	installer	doc	sources	installs	undo

@@ -53,6 +53,9 @@ sudo xbps-install inotify-tools MangoHud-mangoapp
     `lightdm`.
   - Clean Steam shutdown hooks: `/etc/runit/shutdown.d/05-close-steam.sh` (leaves `/run/system-shutting-down`) and
     `/usr/local/bin/xfce4-session` wrapper.
+  - `/etc/polkit-1/rules.d/50-login1-power.rules`: allows the active local `wheel` user on `seat0` to trigger
+    `org.freedesktop.login1.reboot-multiple-sessions` and `power-off-multiple-sessions` without a ~35 s D-Bus/polkit
+    delay when an SSH session is open.
   - `/usr/local/bin/lightdm-greeter-wrapper` (`NO_AT_BRIDGE=1`) wired into `/etc/lightdm/lightdm.conf` (`.bak` kept).
 
 ## 3. Check (Verified Live on `retroid-void`, 2026-12-30)

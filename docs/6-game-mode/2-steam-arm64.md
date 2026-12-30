@@ -29,10 +29,13 @@ sudo xbps-install -S curl xz unzip xdg-utils gtk+ libibus lsof
      - `~/.steam/sdkarm64` -> `~/.local/share/Steam/linuxarm64` (contains `steam-launch-wrapper`)
      - `~/.steampath` -> `~/.steam/sdk64/steam`
 
-2. **`proton-cachyos-arm64` (`cachyos-11.0-20261204-slr`):**
+2. **`proton-cachyos-arm64` (`cachyos-11.0-20261204-slr`, same fixed layout as `void-legion-go2`):**
    - Download `proton-cachyos-11.0-20261204-slr-arm64.tar.xz` (`355 MiB`) and `.sha512sum` from
-     `https://github.com/CachyOS/proton-cachyos/releases`, verify with `sha512sum -c`, and extract into
-     `~/.local/share/Steam/compatibilitytools.d/`.
+     `https://github.com/CachyOS/proton-cachyos/releases`, verify with `sha512sum -c`, and install into the fixed
+     directory `~/.local/share/Steam/compatibilitytools.d/proton-cachyos-slr`.
+   - Rewrite `compatibilitytool.vdf` with the fixed key `"proton-cachyos-slr"` and short `"display_name"`
+     `"Proton-CachyOS (SLR)"`, and record `cachyos-11.0-20261204-slr` in `.version` so `void-update` can track and
+     update releases without breaking per-game Proton selections in Steam.
 
 3. **System wrapper (`/usr/bin/steam`) and desktop entry (`/usr/share/applications/steam.desktop`):**
    - Runs `steamrtarm64/steam` **natively on the Void `aarch64` host** (not nested inside `pressure-vessel`, so
@@ -54,8 +57,8 @@ sudo xbps-install -S curl xz unzip xdg-utils gtk+ libibus lsof
   - `SteamAPI_Init`: loaded `linux64/steamclient.so` OK, stats and achievements received.
   - Rendering: `Direct Rendering`, `OpenGL 4.6 (Compatibility Profile) Mesa 26.2.0`, `vendor: freedreno`.
   - Audio: `Audio_Init()` succeeded.
-- **Compatibility tool:** `~/.local/share/Steam/compatibilitytools.d/proton-cachyos-11.0-20261204-slr-arm64`
-  (`sha512sum: OK`).
+- **Compatibility tool:** `~/.local/share/Steam/compatibilitytools.d/proton-cachyos-slr` (`"display_name"`
+  `"Proton-CachyOS (SLR)"`, `.version`: `cachyos-11.0-20261204-slr`, `sha512sum: OK`).
 
 ## Troubleshooting
 

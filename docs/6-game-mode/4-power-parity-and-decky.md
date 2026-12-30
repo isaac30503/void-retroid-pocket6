@@ -40,7 +40,10 @@ Verified live on `retroid-void` (Void Linux `aarch64`, kernel `7.2.6`, Retroid P
   - Short press (`< 2 s`) on `pmic_pwrkey` (`/dev/input/event0`) → suspend (`steam://shortpowerpress` in Game Mode,
     `loginctl suspend` on desktop).
   - Hold (`>= 2 s`) → power menu (`steam://longpowerpress` in Game Mode, `xfce4-session-logout` on desktop).
-  - Ignores presses for `2 s` after resume via `CLOCK_REALTIME` `TFD_TIMER_CANCEL_ON_SET`.
+  - Ignores presses for `2 s` after resume by checking `CLOCK_BOOTTIME - CLOCK_MONOTONIC` delta (`> 0.25 s`)
+    before reading `/dev/input/event0` (on SM8550 `deep` sleep, `pmic_pwrkey` delivers the wake `KEY_POWER` event
+    before `TFD_TIMER_CANCEL_ON_SET` fires; checking `CLOCK_BOOTTIME - CLOCK_MONOTONIC` first prevents the wake tap
+    from re-suspending the handheld), with `CLOCK_REALTIME` `TFD_TIMER_CANCEL_ON_SET` kept as secondary guard.
 - **`/etc/udev/rules.d/70-power-button.rules`:** tags `pmic_pwrkey` (and generic `Power Button`) with
   `ENV{POWER_BUTTON}="1", TAG+="uaccess"`.
 - **`/etc/elogind/logind.conf.d/50-power-button.conf`:** `HandlePowerKey=ignore`, `HandlePowerKeyLongPress=ignore`.

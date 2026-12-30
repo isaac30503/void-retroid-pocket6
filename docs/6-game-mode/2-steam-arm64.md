@@ -1,15 +1,20 @@
 # Phase 4B — Native ARM64 Steam (`steamrtarm64`) and `proton-cachyos-arm64`
 
-Verified live on `retroid-void` (2026-12-30, Void Linux `aarch64`, kernel `7.2.6`, `Mesa 26.2.8`, `FEX-2612`).
+Verified live on `retroid-void` (2026-12-30, Void Linux `aarch64`, kernel `7.2.6`, `Mesa 26.2.8`, `FEX-2612`,
+`/usr/share/guestos/fex-mesa`).
 
-## 1. Helper Packages (Official Void `aarch64`)
+## 1. Host Dependencies (Official Void `aarch64`)
 
 ```bash
-sudo xbps-install -S curl xz unzip xdg-utils
+sudo xbps-install -S curl xz unzip xdg-utils gtk+ libibus lsof
 ```
 
-*(Requires `bubblewrap`, `fuse3` with `/usr/bin/fusermount3`, `tar`, `bzip2`, and `desktop-file-utils`, already
-installed from earlier phases. `zenity` is omitted so `webkit2gtk` / `libadwaita` are not pulled in.)*
+- `gtk+` (`2.24.33_3`): provides `libgtk-x11-2.0.so.0` required by `steamui.so`.
+- `libibus` (`1.5.35_1`): provides `libibus-1.0.so.5` required by `steamwebhelper`.
+- `lsof` (`4.99.7_1`): required by Steam's `GetIPCConnectionDetails` to authenticate the `steamwebhelper` localhost
+  websocket (`lsof -P -F upnR -i TCP@127.0.0.1:<port>`).
+- *(Already installed from earlier phases: `bubblewrap`, `fuse3` with `/usr/bin/fusermount3`, `tar`, `bzip2`,
+  `desktop-file-utils`. `zenity` is omitted so `webkit2gtk` / `libadwaita` are not pulled in.)*
 
 ## 2. Bootstrap `steamrtarm64` and `proton-cachyos-arm64` (`$HOME`, no root)
 
@@ -19,8 +24,10 @@ installed from earlier phases. `zenity` is omitted so `webkit2gtk` / `libadwaita
      `steam_linuxarm64.zip.*`, `bins_linuxarm64_linuxarm64.zip.*`, `runtime_steamrtarm64_linuxarm64.zip.*`,
      `resource_linuxarm64_linuxarm64.zip.*`, and `sdl3_linuxarm64_linuxarm64.zip.*` into `~/.local/share/Steam/`.
    - Ensure executable permissions on `~/.local/share/Steam/steamrtarm64/{steam,steamwebhelper,steamwebhelper.sh,...}`.
-   - Create the standard `~/.steam/` symlinks (`steam`, `root` -> `~/.local/share/Steam`; `bin`, `bin64`, `sdk64` ->
-     `~/.local/share/Steam/steamrtarm64`; `~/.steampath` -> `~/.steam/sdk64/steam`).
+   - Create standard `~/.steam/` symlinks:
+     - `~/.steam/steam` and `~/.steam/root` -> `~/.local/share/Steam`
+     - `~/.steam/sdkarm64` -> `~/.local/share/Steam/linuxarm64` (contains `steam-launch-wrapper`)
+     - `~/.steampath` -> `~/.steam/sdk64/steam`
 
 2. **`proton-cachyos-arm64` (`cachyos-11.0-20261204-slr`):**
    - Download `proton-cachyos-11.0-20261204-slr-arm64.tar.xz` (`355 MiB`) and `.sha512sum` from
@@ -28,35 +35,40 @@ installed from earlier phases. `zenity` is omitted so `webkit2gtk` / `libadwaita
      `~/.local/share/Steam/compatibilitytools.d/`.
 
 3. **System wrapper (`/usr/bin/steam`) and desktop entry (`/usr/share/applications/steam.desktop`):**
-   - `/usr/bin/steam` sets `SYSTEM_PATH`, `SYSTEM_LD_LIBRARY_PATH`, `FUSERMOUNT_PROG=/usr/bin/fusermount3`, and
-     `STEAMLINK_V4L2_RESET_AFTER_LAST_BUF=1`, then launches `~/.local/share/Steam/steamrtarm64/steam` inside Valve's
-     unpacked `pressure-vessel` `steamrt3c` container
-     (`~/.local/share/Steam/steamrtarm64/pv-runtime/steam-runtime-steamrt/_v2-entry-point -- steam "$@"`) in a loop
-     that restarts on exit code `42` (self-update).
+   - Runs `steamrtarm64/steam` **natively on the Void `aarch64` host** (not nested inside `pressure-vessel`, so
+     `/usr/bin/python3`, `/usr/bin/FEX`, `xdg-utils`, and per-game `SteamLinuxRuntime` containers work directly).
+   - Prepends `~/.local/share/Steam/steamrtarm64/pv-runtime/steam-runtime-steamrt/bin` to `PATH` (for
+     `steam-runtime-launcher-service`), adds `~/.local/share/Steam/steamrtarm64` to `LD_LIBRARY_PATH`, exports
+     `SYSTEM_PATH`, `SYSTEM_LD_LIBRARY_PATH`, `FUSERMOUNT_PROG=/usr/bin/fusermount3`, and
+     `STEAMLINK_V4L2_RESET_AFTER_LAST_BUF=1`, and restarts on exit code `42` (self-update).
 
 ## Check (Verified Live 2026-12-30)
 
-- **First run updater:** downloaded `355,045 KB` from `steam_client_publicbeta_linuxarm64` (version `1798075442`),
-  unpacked `steamrt3c` `pv-runtime` (`steamrt3c_platform_3c.0.20261110.268876`).
-- **Container check (`_v2-entry-point`):** `aarch64`, resolves `/lib/aarch64-linux-gnu/libgtk-x11-2.0.so.0`.
-- **Live Steam launch (`steam`):**
+- **Steam client (`steam`):**
+  - Updater version `1798075442` (`steam_client_publicbeta_linuxarm64`), `steamwebhelper` clean with 0 websocket
+    errors, `steam-runtime-launcher-service` running (`com.steampowered.PressureVessel.LaunchAlongsideSteam`).
   - `steamsysinfo` `GpuTopology`: `Turnip Adreno (TM) 740` (`k_EGpuDriverId_MesaTurnip`, `Mesa 26.2.8`,
     `vram_size_bytes: 9024045056`).
-  - `Steam Runtime Launch Service`: running (`com.steampowered.PressureVessel.LaunchAlongsideSteam`).
   - Desktop detected: `3840x1080`, primary `1920x1080` (`DP-1`).
+- **Live game test (*Nuclear Throne*, AppID `242680`, x86_64 via `FEX-2612` + `/usr/share/guestos/fex-mesa`):**
+  - `SteamAPI_Init`: loaded `linux64/steamclient.so` OK, stats and achievements received.
+  - Rendering: `Direct Rendering`, `OpenGL 4.6 (Compatibility Profile) Mesa 26.2.0`, `vendor: freedreno`.
+  - Audio: `Audio_Init()` succeeded.
 - **Compatibility tool:** `~/.local/share/Steam/compatibilitytools.d/proton-cachyos-11.0-20261204-slr-arm64`
   (`sha512sum: OK`).
 
 ## Troubleshooting
 
 - **`Assertion Failed: Steam data link does not exist ... /home/isaac/.steam/steam`:**
-  - *Cause:* Direct bootstrap without running a distro `.deb` launcher does not create `~/.steam/` symlinks.
-  - *Fix:* Create `~/.steam/{steam,root,bin,bin64,sdk64}` and `~/.steampath`.
+  - *Fix:* Create `~/.steam/{steam,root}` pointing to `~/.local/share/Steam`.
+- **`/home/isaac/.steam/sdkarm64/steam-launch-wrapper: not found` when launching a game:**
+  - *Fix:* `ln -sfn ~/.local/share/Steam/linuxarm64 ~/.steam/sdkarm64`.
 - **`steam.sh`: `Unpack runtime failed, error code 1`:**
-  - *Cause:* `steam.sh` looks for the x86 `ubuntu12_32` runtime archive; `linuxarm64` ships its runtime as
-    `steamrtarm64/pv-runtime/steam-runtime-steamrt` (`steamrt3c`).
-  - *Fix:* Launch `steamrtarm64/steam` directly through `pv-runtime/steam-runtime-steamrt/_v2-entry-point` (not
-    `steam.sh`).
-- **`dlmopen steamui.so failed: libgtk-x11-2.0.so.0: cannot open shared object file`:**
-  - *Cause:* Running `steamrtarm64/steam` outside `_v2-entry-point` misses the `steamrt3c` container libraries.
-  - *Fix:* Invoke via `_v2-entry-point -- steam` as in `/usr/bin/steam`.
+  - *Cause:* `steam.sh` expects the x86 `ubuntu12_32` runtime archive; `linuxarm64` ships `pv-runtime/steam-runtime-steamrt`.
+  - *Fix:* Launch `steamrtarm64/steam` directly from `/usr/bin/steam` on the host.
+- **Running `steam` inside `pressure-vessel` (`_v2-entry-point`) breaks Proton/games with `/usr/bin/env: 'python3': No such file or directory`:**
+  - *Cause:* The `steamrt3c` container hides host `/usr/bin/python3` and prints `Using --alongside-steam inside pressure-vessel is misleading`.
+  - *Fix:* Run `steamrtarm64/steam` natively on the Void host with `gtk+`, `libibus`, `lsof`, and `pv-runtime/steam-runtime-steamrt/bin` in `PATH`.
+- **`Failed to connect to websocket` / `lsof: not found`:**
+  - *Cause:* Steam requires `lsof` to authenticate `steamwebhelper`'s localhost IPC socket.
+  - *Fix:* Install `lsof`.

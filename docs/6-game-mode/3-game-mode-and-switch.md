@@ -12,6 +12,8 @@ sudo xbps-install inotify-tools MangoHud-mangoapp
 - `inotify-tools` (`4.25.9.0_1`): provides `inotifywait` for event-driven `elogind` session cleanup in
   `restart-lightdm`.
 - `MangoHud-mangoapp` (`0.8.4_1`): provides `mangoapp` for Steam's Quick Access performance overlay.
+- `xprop` (`1.2.8_1`): used by `/usr/local/bin/steam-loading` (`xprop -root -spy GAMESCOPE_FOCUSABLE_WINDOWS`) to
+  close the loading screen event-driven as soon as Steam opens its first window.
 - *(Already installed: `gamescope-3.17.3_1`, `MangoHud-0.8.4_1`, `procps-ng-4.0.6_1` with `pidwait`,
   `libcap-progs-2.78_1` with `setcap`, `lightdm-1.33.1_1`, `rtkit-0.14_1` not linked in `/var/service`.)*
 
@@ -27,6 +29,8 @@ sudo xbps-install inotify-tools MangoHud-mangoapp
   - Starts `pipewire`, `wireplumber`, and `pipewire-pulse` if not already running (since `retroid-void` uses XDG
     autostart rather than `/etc/pipewire/pipewire.conf.d/`) and stops them on exit.
   - Starts `mangoapp` with `MANGOHUD_CONFIGFILE` initialized to `no_display`.
+  - Runs `/usr/local/bin/steam-loading` (124 vector frames of the "Steam B" theme in `/usr/local/share/steam-loading/`,
+    matching `void-legion-go2`) before `mangoapp`, closing event-driven when `steamwebhelper` maps its first window.
   - Runs `steam -steamos3 -steampal -steamdeck -gamepadui -pipewire`.
   - **Clean DRM release on SM8550:** waits event-driven (`timeout 30 pidwait`) for `gamescope-wl` to exit cleanly when
     Steam finishes (sending `SIGTERM` only after 30 s — never immediate `SIGKILL` over the Qualcomm `msm` DPU).
@@ -64,6 +68,8 @@ sudo xbps-install inotify-tools MangoHud-mangoapp
 - **Game Mode → Desktop (`Switch to Desktop` from Steam):** verified live (`15:10:08` `steamos-session-select plasma`
   → `15:10:12` Steam clean `Shutdown` → `15:10:13` `gamescope` clean DRM release → `15:10:14` `lightdm` `0.5 s`,
   `wayland-0` intact, zero crashes).
+- **Game Mode loading screen (`steam-loading`, "Steam B"):** verified live (`15:34:44` on screen `1920x1080`, `124`
+  frames → `15:34:56` closed event-driven on `steamwebhelper` window).
 
 ## 4. Troubleshooting
 

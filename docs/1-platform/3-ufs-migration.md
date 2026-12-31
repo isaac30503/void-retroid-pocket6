@@ -31,3 +31,16 @@ bottleneck while preserving Android/Qualcomm partitions and keeping the microSD 
    ```
 3. **Power off, remove the development microSD, and boot from internal UFS.**
    - Re-inserting the microSD boots back into the untouched microSD copy at any time.
+
+## Verification (2026-12-30)
+
+- Migrated live `24.1 GB` (`232,901` files) from `/dev/mmcblk0p3` to `/dev/sda20` (`ext4`, `void-rp6-ufs`) in
+  `8 min 18 s`, keeping `sda1..sda17` (Android/Qualcomm), `sda19`, `sdb..sdf`, and the Kioxia microSD untouched.
+- Rebuilt `/boot/efi/void/initramfs-7.2.6.img` inside the UFS chroot with
+  `--no-hostonly-cmdline --no-hostonly-default-device` (removing the old microSD EFI UUID `338B-20D4` that blocked
+  the first boot) and verified clean Plymouth boot directly into Game Mode and Desktop Mode on internal UFS 3.1:
+  - `/` on `/dev/sda20` (`24G / 90G` used, `62G` available), `/boot/efi` on `/dev/sda18`.
+  - Switched PipeWire/WirePlumber from parallel `/etc/xdg/autostart/` entries to Void's official
+    `/etc/pipewire/pipewire.conf.d/{10-wireplumber.conf,20-pipewire-pulse.conf}` so fast UFS boot never races
+    `wireplumber` ahead of `pipewire-0`.
+  - Live `common/agent/audit-void-arm.sh` on internal UFS: **`15/15` pieces (`0` missing), `0 CRITICAL, 0 WARN, 0 INFO`**.

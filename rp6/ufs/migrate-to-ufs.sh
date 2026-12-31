@@ -137,6 +137,11 @@ else
     t "!! /boot/efi/loader/entries/void-rp6.conf not found; write it manually on %s" "$EFI_DEV" >&2
     exit 1
 fi
+if [ -f /boot/efi/loader/entries/void-rp6-fallback.conf ]; then
+    # Fallback entry boots without initrd: kernel needs /dev/sda20 directly (not UUID=).
+    sed "s|root=[^ ]*|root=${ROOT_DEV}|" /boot/efi/loader/entries/void-rp6-fallback.conf > "$MNT_EFI/loader/entries/void-rp6-fallback.conf.tmp"
+    mv "$MNT_EFI/loader/entries/void-rp6-fallback.conf.tmp" "$MNT_EFI/loader/entries/void-rp6-fallback.conf"
+fi
 printf 'default void-rp6.conf\ntimeout 0\n' > "$MNT_EFI/loader/loader.conf.tmp"
 mv "$MNT_EFI/loader/loader.conf.tmp" "$MNT_EFI/loader/loader.conf"
 

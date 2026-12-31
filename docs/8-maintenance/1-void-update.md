@@ -23,6 +23,13 @@ root required).
      - Skips the Legion patched `xfdesktop` / `Thunar` checks when `wallpaper-watcher` drives `swaybg`.
      - Accepts system `cargo` (`command -v cargo`, Void's `rust`/`cargo` packages) in addition to `~/.cargo/bin/cargo`
        for `steamos-manager` rebuild readiness.
+     - Checks all non-xbps ARM64/RP6 components for missing shared libraries (`ldd`) and upstream releases:
+       - **`FEX-Emu`**: `FEX`, `libFEXCore.so`, `HostThunks/*.so`, `HostThunks_32/*.so`, `/usr/share/guestos/fex-mesa`
+         RootFS mount, `FEX-x86_64` in `binfmt_misc` (and absence of global `box64`), plus upstream `FEX-YYMM` tags.
+       - **`InputPlumber`**: `ldd` + upstream `ShadowBlip/InputPlumber` release tags.
+       - **`lsfg-vk`**: `ldd` + Vulkan implicit layer JSON + upstream `decky-lsfg-vk` release tags (reads
+         `~/.local/lib/liblsfg-vk.version`).
+       - **`quick-settings`** (`libquicksettings.so`) and **`Decky Loader`** (`PluginLoader`): `ldd` library checks.
 
 ## Check (Verified Live 2026-12-30)
 

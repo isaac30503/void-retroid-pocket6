@@ -6,12 +6,14 @@ set -eu
 R=$(dirname "$(readlink -f "$0")"); until [ -f "$R/lib/common.sh" ] || [ "$R" = / ]; do R=$(dirname "$R"); done
 . "$R/lib/common.sh"
 
+VER="v0.12.8"
 LIB="$HOME/.local/lib/liblsfg-vk.so"
+VERFILE="$HOME/.local/lib/liblsfg-vk.version"
 JSON="$HOME/.local/share/vulkan/implicit_layer.d/VkLayer_LS_frame_generation.json"
-URL="https://github.com/xXJSONDeruloXx/decky-lsfg-vk/releases/download/v0.12.8/Decky.LSFG-VK.zip"
+URL="https://github.com/xXJSONDeruloXx/decky-lsfg-vk/releases/download/${VER}/Decky.LSFG-VK.zip"
 
 if is_remove "${1:-}"; then
-    rm -f "$LIB" "$JSON"
+    rm -f "$LIB" "$VERFILE" "$JSON"
     t "removed native ARM64 lsfg-vk layer"
     exit 0
 fi
@@ -36,4 +38,5 @@ with zipfile.ZipFile(zip_path) as z:
         f.write("\n")
     os.replace(json_path + ".tmp", json_path)
 PY
-t "installed native ARM64 lsfg-vk layer (%s)" "$LIB"
+printf '%s\n' "$VER" > "$VERFILE.tmp" && mv "$VERFILE.tmp" "$VERFILE"
+t "installed native ARM64 lsfg-vk layer (%s, %s)" "$LIB" "$VER"

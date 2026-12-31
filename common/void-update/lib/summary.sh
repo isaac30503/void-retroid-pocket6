@@ -178,6 +178,13 @@ vu_local_line() {
 # Libraries that an executable or library does not find (ldd "not found").
 vu_missing() { for f in "$@"; do ldd "$f" 2>/dev/null | sed -nE 's/^\s*(\S+) => not found.*/\1/p'; done | sort -u; }
 
+# Latest matching git tag from an upstream repository (empty if offline or timeout).
+vu_latest_git_tag() {
+    local url=$1 pat=$2 rx=${3:-'v[0-9]+(\.[0-9]+)*'}
+    timeout 10 git ls-remote --tags --refs "$url" "$pat" 2>/dev/null \
+        | sed -nE "s#.*refs/tags/($rx)\$#\1#p" | sort -V | tail -1
+}
+
 # For --summary: whether a reboot is advisable, known without the update's list (glibc installed after booting).
 vu_reboot_since_boot() {
     local latest boot glibc
@@ -264,12 +271,64 @@ vu_summary() {
         known+=("$n"); l=$(vu_local_line "$n" "$(t "its patch")" "$(t "what it fixed is lost")"); [ -n "$l" ] && lines+=("$l")
     done
 
-    # Programs that do not come from xbps (official binaries): that they still find their libraries
-    local missing
+    # Programs that do not come from xbps (official binaries / extracted / compiled locally): libraries + upstream
+    local missing newest cur
     if [ -e /usr/bin/inputplumber ] && [ -z "$(xbps-query -o /usr/bin/inputplumber 2>/dev/null)" ]; then
         missing=$(vu_missing /usr/bin/inputplumber | tr '\n' ' ' | sed 's/ $//')
-        if [ -z "$missing" ]; then lines+=("OK|InputPlumber|$(t "libraries ok")|$(t "InputPlumber finds its libraries")")
-        else lines+=("WARNING|InputPlumber|$(t "missing: %s" "$missing")|$(t "InputPlumber (official binary) does NOT find: %s. Install the Void package that provides it (%s) or move to a version of InputPlumber that uses the current one and repeat %s (docs/3-hardware-support/1-controllers.md)" "$missing" "xbps-query -Ro '*/<library>'" legion/install-inputplumber.sh)"); fi
+        cur=$(/usr/bin/inputplumber --version 2>/dev/null | awk '{print $2}' | sed 's/^/v/')
+        newest=$(vu_latest_git_tag https://github.com/ShadowBlip/InputPlumber.git 'v*')
+        if [ -n "$missing" ]; then
+            lines+=("WARNING|InputPlumber|$(t "missing: %s" "$missing")|$(t "InputPlumber (official binary) does NOT find: %s. Install the Void package that provides it (%s) or update InputPlumber (docs/3-hardware-support/2-controllers.md)" "$missing" "xbps-query -Ro '*/<library>'")")
+        elif [ -n "$cur" ] && [ -n "$newest" ] && [ "$cur" != "$newest" ]; then
+            lines+=("NOTE|InputPlumber|$(t "%s → %s" "$cur" "$newest")|$(t "InputPlumber %s finds its libraries; upstream published %s (docs/3-hardware-support/2-controllers.md)" "$cur" "$newest")")
+        else
+            lines+=("OK|InputPlumber|$(t "%s, libs ok" "${cur:-ok}")|$(t "InputPlumber %s finds its libraries" "${cur:-}")")
+        fi
+    fi
+    if [ -x /usr/bin/FEX ] && [ -z "$(xbps-query -o /usr/bin/FEX 2>/dev/null)" ]; then
+        local fex_bad=() fex_libs=() fex_ver fex_newest
+        fex_ver=$(/usr/bin/FEXGetConfig --version 2>/dev/null | head -1)
+        shopt -s nullglob
+        fex_libs=(/usr/bin/FEX /usr/lib/libFEXCore.so /usr/lib/fex-emu/HostThunks/*.so /usr/lib/fex-emu/HostThunks_32/*.so)
+        shopt -u nullglob
+        missing=$(vu_missing "${fex_libs[@]}" | tr '\n' ' ' | sed 's/ $//')
+        [ -n "$missing" ] && fex_bad+=("$(t "missing libraries in FEX/HostThunks: %s (docs/6-game-mode/1-fex-emu.md)" "$missing")")
+        [ -f /usr/share/guestos/fex-mesa/graphics_provider.json ] || fex_bad+=("$(t "fex-mesa RootFS not mounted at /usr/share/guestos/fex-mesa")")
+        [ -e /proc/sys/fs/binfmt_misc/FEX-x86_64 ] || fex_bad+=("$(t "FEX-x86_64 not registered in binfmt_misc")")
+        [ ! -e /proc/sys/fs/binfmt_misc/box64 ] || fex_bad+=("$(t "box64 is registered globally in binfmt_misc alongside FEX-x86_64")")
+        fex_newest=$(vu_latest_git_tag https://github.com/FEX-Emu/FEX.git 'FEX-*' 'FEX-[0-9]{4}')
+        if [ ${#fex_bad[@]} -gt 0 ]; then
+            lines+=("WARNING|FEX-Emu|$(t "%s problem(s)" "${#fex_bad[@]}")|FEX-Emu (${fex_ver:-?}): $(printf '%s; ' "${fex_bad[@]}" | sed 's/; $//')")
+        elif [ -n "$fex_ver" ] && [ -n "$fex_newest" ] && [ "$fex_ver" != "$fex_newest" ]; then
+            lines+=("NOTE|FEX-Emu|$(t "%s → %s" "$fex_ver" "$fex_newest")|$(t "FEX-Emu %s: libraries, HostThunks, fex-mesa RootFS and binfmt_misc ok; upstream published %s (docs/6-game-mode/1-fex-emu.md)" "$fex_ver" "$fex_newest")")
+        else
+            lines+=("OK|FEX-Emu|$(t "%s, ok" "${fex_ver:-ok}")|$(t "FEX-Emu %s: libraries, HostThunks, fex-mesa RootFS and binfmt_misc ok" "${fex_ver:-}")")
+        fi
+    fi
+    if [ -e ~/.local/lib/liblsfg-vk.so ]; then
+        local lsfg_bad=() lsfg_ver='' lsfg_newest
+        [ -f ~/.local/lib/liblsfg-vk.version ] && lsfg_ver=$(head -1 ~/.local/lib/liblsfg-vk.version | tr -d '[:space:]')
+        missing=$(vu_missing ~/.local/lib/liblsfg-vk.so | tr '\n' ' ' | sed 's/ $//')
+        [ -n "$missing" ] && lsfg_bad+=("$(t "missing libraries: %s" "$missing")")
+        [ -f ~/.local/share/vulkan/implicit_layer.d/VkLayer_LS_frame_generation.json ] || lsfg_bad+=("$(t "missing Vulkan implicit layer JSON")")
+        lsfg_newest=$(vu_latest_git_tag https://github.com/xXJSONDeruloXx/decky-lsfg-vk.git 'v*')
+        if [ ${#lsfg_bad[@]} -gt 0 ]; then
+            lines+=("WARNING|lsfg-vk|$(t "%s problem(s)" "${#lsfg_bad[@]}")|lsfg-vk: $(printf '%s; ' "${lsfg_bad[@]}" | sed 's/; $//') (reinstall: sh <repo>/common/steam/install-lsfg-vk-arm64.sh)")
+        elif [ -n "$lsfg_ver" ] && [ -n "$lsfg_newest" ] && [ "$lsfg_ver" != "$lsfg_newest" ]; then
+            lines+=("NOTE|lsfg-vk|$(t "%s → %s" "$lsfg_ver" "$lsfg_newest")|$(t "lsfg-vk %s finds its libraries; upstream published %s (common/steam/install-lsfg-vk-arm64.sh)" "$lsfg_ver" "$lsfg_newest")")
+        else
+            lines+=("OK|lsfg-vk|$(t "%s, libs ok" "${lsfg_ver:-ok}")|$(t "lsfg-vk %s finds its libraries and Vulkan layer JSON" "${lsfg_ver:-}")")
+        fi
+    fi
+    if [ -e /usr/lib/xfce4/panel/plugins/libquicksettings.so ] && [ -z "$(xbps-query -o /usr/lib/xfce4/panel/plugins/libquicksettings.so 2>/dev/null)" ]; then
+        missing=$(vu_missing /usr/lib/xfce4/panel/plugins/libquicksettings.so | tr '\n' ' ' | sed 's/ $//')
+        if [ -z "$missing" ]; then lines+=("OK|quick-sett|$(t "libraries ok")|$(t "quick-settings native panel plugin finds its libraries")")
+        else lines+=("WARNING|quick-sett|$(t "missing: %s" "$missing")|$(t "quick-settings panel plugin does NOT find: %s. Rebuild natively (docs/5-desktop/2-look-and-feel.md)" "$missing")"); fi
+    fi
+    if [ -x ~/homebrew/services/PluginLoader ]; then
+        missing=$(vu_missing ~/homebrew/services/PluginLoader | tr '\n' ' ' | sed 's/ $//')
+        if [ -z "$missing" ]; then lines+=("OK|Decky|$(t "libraries ok")|$(t "Decky Loader (PluginLoader) finds its libraries")")
+        else lines+=("WARNING|Decky|$(t "missing: %s" "$missing")|$(t "Decky Loader (PluginLoader) does NOT find: %s (common/steam/install-decky-arm64.sh)" "$missing")"); fi
     fi
     if [ -e /usr/local/lib/xdg-desktop-portal-gamescope ]; then
         missing=$(vu_missing /usr/local/lib/xdg-desktop-portal-gamescope | tr '\n' ' ' | sed 's/ $//')

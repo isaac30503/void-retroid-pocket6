@@ -145,5 +145,23 @@ fi
 printf 'default void-rp6.conf\ntimeout 0\n' > "$MNT_EFI/loader/loader.conf.tmp"
 mv "$MNT_EFI/loader/loader.conf.tmp" "$MNT_EFI/loader/loader.conf"
 
+# Rebuild dracut initramfs inside the UFS chroot so it never carries microSD UUIDs
+if [ -x "$MNT_ROOT/usr/bin/dracut" ]; then
+    KVER=$(uname -r)
+    mount --bind /dev "$MNT_ROOT/dev"
+    mount --bind /proc "$MNT_ROOT/proc"
+    mount --bind /sys "$MNT_ROOT/sys"
+    mount --bind /run "$MNT_ROOT/run"
+    mount --bind "$MNT_EFI" "$MNT_ROOT/boot/efi"
+    CONF="$MNT_ROOT/etc/dracut.conf.d/10-rp6-plymouth.conf"
+    if [ -f "$CONF" ] && ! grep -q '^hostonly_cmdline=' "$CONF"; then
+        printf 'hostonly_cmdline="no"\n' >> "$CONF"
+    fi
+    mkdir -p "$MNT_ROOT/boot/efi/void"
+    chroot "$MNT_ROOT" dracut --force --no-hostonly-cmdline --no-hostonly-default-device \
+        --kver "$KVER" "/boot/efi/void/initramfs-${KVER}.img"
+    umount "$MNT_ROOT/boot/efi" "$MNT_ROOT/run" "$MNT_ROOT/sys" "$MNT_ROOT/proc" "$MNT_ROOT/dev" 2>/dev/null || true
+fi
+
 sync
 t "== Migration complete! Power off, remove the microSD card, and boot from internal UFS. =="

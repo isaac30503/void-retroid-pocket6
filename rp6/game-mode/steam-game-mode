@@ -14,8 +14,10 @@ date '+== %F %T: entering Game Mode'
 export XDG_CURRENT_DESKTOP=gamescope XDG_SESSION_DESKTOP=gamescope
 
 # Audio: /etc/pipewire/pipewire.conf.d/ lanza wireplumber y pipewire-pulse desde pipewire.
+# Filtrar solo el demonio principal (no "pipewire -c pipewire-pulse.conf" huérfano de otra sesión).
 pw=
-if command -v pipewire >/dev/null && ! pgrep -u "$(id -u)" -x pipewire >/dev/null; then
+if command -v pipewire >/dev/null && ! pgrep -u "$(id -u)" -f '^(/usr/bin/)?pipewire$' >/dev/null; then
+    pkill -u "$(id -u)" -f 'pipewire-pulse\.conf' 2>/dev/null || true
     pipewire & pw=$!
     echo "== audio: pipewire started (pid $pw)"
 fi

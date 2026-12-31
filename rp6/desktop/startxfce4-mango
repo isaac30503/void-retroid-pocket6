@@ -1,0 +1,9 @@
+#!/bin/sh
+# startxfce4-mango — Xfce (mango) Wayland session for Retroid Pocket 6 (Void Linux aarch64).
+if [ -n "${MANGO_INSTANCE_SIGNATURE:-}" ]; then
+    dbus-update-activation-environment WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP=XFCE 2>/dev/null || true
+    xfce4-session
+    exec mmsg dispatch quit
+fi
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/mango/config.conf"
+exec startxfce4 --wayland mango -c "$CFG" -s "$0"

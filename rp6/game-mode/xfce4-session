@@ -1,0 +1,8 @@
+#!/bin/sh
+[ $# -gt 0 ] && exec /usr/bin/xfce4-session "$@"
+/usr/bin/xfce4-session; rc=$?
+if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; then
+    steam -shutdown </dev/null >/dev/null 2>&1 &
+    timeout 20 pidwait -u "$(id -u)" -x steam 2>/dev/null || true
+fi
+exit $rc

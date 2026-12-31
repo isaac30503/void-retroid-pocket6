@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+# wallpaper-watcher — in Xfce on Wayland (mangowc / labwc), keeps wallpapers, panels and Xwayland primary
+# in sync with monitor hotplug and Xfce's xfconf (/backdrop/).
+# On Retroid Pocket 6 (Void aarch64), when swaybg is installed (WALLPAPER_BACKEND=swaybg or auto):
+#   - renders wallpapers via swaybg (wlr-layer-shell) for every active DRM output, fixing xfdesktop 4.20.3's
+#     physical_geometry scaling bug on rotated DSI-1 (Transform: 90);
+#   - intercepts Thunar's unpatched writes to /backdrop/screen0/monitorUnknown/workspace0/* and propagates
+#     them to the focused monitor (via mmsg get focusing-client), so "Set as wallpaper" works on both screens;
+#   - reacts to xfce4-desktop xfconf changes (xfdesktop-settings, Thunar, theme-switch) without polling.
+# Log: ~/.local/state/wallpaper-watcher.log (redone every session).
+import atexit, glob, json, os, shutil, signal, subprocess, time
+import gi
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib
+MANGO = bool(os.environ.get("MANGO_INSTANCE_SIGNATURE"))
+gi.require_version("Xfconf", "0")
+from gi.repository import Xfconf
+
+LOG = os.path.expanduser("~/.local/state/wallpaper-watcher.log")
+os.makedirs(os.path.dirname(LOG), exist_ok=True)
+log = open(LOG, "w", buffering=1)
+pending = None
+
+SWAYBG_BIN = shutil.which("swaybg")
+USE_SWAYBG = bool(SWAYBG_BIN) and os.environ.get("WALLPAPER_BACKEND", "auto") != "xfdesktop"
+SWAYBG_MODES = {1: "center", 2: "tile", 3: "stretch", 4: "fit", 5: "fill"}
+swaybg_proc = None
+swaybg_spec = None
+desktop_channel = None
+_propagating = False
+
+def note(msg):
+    log.write(time.strftime("%H:%M:%S ") + msg + "\n")
+
+def layout():
+    d = Gdk.Display.get_default()
+    return tuple(d.get_monitor(i).get_scale_factor() for i in range(d.get_n_monitors()))
+
+last_layout = None
+
+def _read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+def active_outputs():
+    """Return sorted active DRM connector names (e.g. ['DP-1', 'DSI-1']), excluding Writeback."""
+    outs = []
+    for path in sorted(glob.glob("/sys/class/drm/card*-*")):
+        name = os.path.basename(path).split("-", 1)[1]
+        if name.startswith("Writeback-"):
+            continue
+        if _read(os.path.join(path, "status")) == "connected" and _read(os.path.join(path, "enabled")) == "enabled":
+            if name not in outs:
+                outs.append(name)
+    return outs
+
+def focused_output():
+    """Ask mangowc which output holds the focused window; fallback to external or first active output."""
+    if MANGO:
+        try:
+            r = subprocess.run(["mmsg", "get", "focusing-client"], capture_output=True, text=True, timeout=2)
+            if r.returncode == 0 and r.stdout.strip():
+                mon = json.loads(r.stdout).get("monitor")
+                if mon:
+                    return mon
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    ext = panels_output()
+    if isinstance(ext, str) and ext:
+        return ext
+    outs = active_outputs()
+    return outs[0] if outs else None
+
+def _xfconf_get_str(ch, prop, default=""):
+    if ch and ch.has_property(prop):
+        v = ch.get_string(prop, default)
+        if v:
+            return v
+    return default
+
+def _xfconf_get_int(ch, prop, default=5):
+    if ch and ch.has_property(prop):
+        return ch.get_int(prop, default)
+    return default
+
+def _stop_proc(proc):
+    if proc:
+        if proc.poll() is None:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=1)
+        except (OSError, subprocess.TimeoutExpired):
+            try:
+                proc.kill()
+                proc.wait(timeout=1)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+    return False
+
+def cleanup_swaybg(*_args):
+    global swaybg_proc
+    _stop_proc(swaybg_proc)
+    swaybg_proc = None
+
+atexit.register(cleanup_swaybg)
+
+def apply_swaybg(force=False):
+    """Render wallpapers for all active outputs via swaybg from xfce4-desktop xfconf."""
+    global swaybg_proc, swaybg_spec
+    if not USE_SWAYBG:
+        return
+    outs = active_outputs()
+    if not outs:
+        return
+    fallback_img = _xfconf_get_str(desktop_channel, "/backdrop/screen0/monitor0/image-path",
+                                   "/usr/share/backgrounds/xfce/xfce-leaves.svg")
+    args = [SWAYBG_BIN]
+    spec = []
+    for out in outs:
+        base = f"/backdrop/screen0/monitor{out}/workspace0"
+        img = _xfconf_get_str(desktop_channel, f"{base}/last-image", fallback_img)
+        if not img or not os.path.isfile(img):
+            img = fallback_img
+        style = _xfconf_get_int(desktop_channel, f"{base}/image-style", 5)
+        mode = SWAYBG_MODES.get(style, "fill")
+        if os.path.isfile(img):
+            args += ["-o", out, "-i", img, "-m", mode]
+            spec.append((out, img, mode))
+        else:
+            args += ["-o", out, "-c", "#102010"]
+            spec.append((out, "#102010", "solid_color"))
+    spec_t = tuple(spec)
+    if not force and spec_t == swaybg_spec and swaybg_proc and swaybg_proc.poll() is None:
+        return
+    old_proc = swaybg_proc
+    try:
+        swaybg_proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       start_new_session=True)
+    except OSError as e:
+        note(f"swaybg failed: {e}")
+        return
+    swaybg_spec = spec_t
+    if old_proc and old_proc.poll() is None:
+        # Let the new swaybg map its layer surface before terminating the old one (avoids black flash).
+        GLib.timeout_add(250, _stop_proc, old_proc)
+    summary = ", ".join(f"{o}={os.path.basename(i)}({m})" for o, i, m in spec)
+    note(f"swaybg applied: {summary}")
+
+def ensure_panel():
+    """Start xfce4-panel if it died during monitor hotplug."""
+    time.sleep(1)
+    if subprocess.run(["pgrep", "-x", "xfce4-panel"], capture_output=True).returncode != 0:
+        subprocess.Popen(["xfce4-panel"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        note("xfce4-panel was not running: started")
+
+def reload():
+    global pending, last_layout
+    pending = None
+    place_panels()
+    ensure_panel()
+    now = layout()
+    changed, last_layout = (last_layout is not None and now != last_layout), now
+    if USE_SWAYBG:
+        apply_swaybg(force=True)
+        return False
+    if subprocess.run(["pgrep", "-x", "xfdesktop"], capture_output=True).returncode != 0:
+        note("xfdesktop is not running yet: nothing to reload")
+    elif changed:
+        subprocess.run(["xfdesktop", "--quit"], capture_output=True)
+        for _ in range(30):
+            if subprocess.run(["pgrep", "-x", "xfdesktop"], capture_output=True).returncode != 0:
+                break
+            time.sleep(0.1)
+        subprocess.Popen(["xfdesktop"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        note(f"screens or scales changed {now}: xfdesktop restarted")
+    else:
+        r = subprocess.run(["xfdesktop", "--reload"], capture_output=True, text=True)
+        note(f"xfdesktop --reload (rc={r.returncode})")
+    return False
+
+def panels_output():
+    """The output-name the panels should have: the first active external DRM connector, or None (Automatic)."""
+    if not (glob.glob("/sys/class/drm/card*-eDP-*") + glob.glob("/sys/class/drm/card*-LVDS-*")
+            + glob.glob("/sys/class/drm/card*-DSI-*")):
+        return False
+    for path in sorted(glob.glob("/sys/class/drm/card*-*")):
+        name = os.path.basename(path).split("-", 1)[1]
+        if name.startswith(("eDP-", "LVDS-", "DSI-", "Writeback-")):
+            continue
+        if _read(os.path.join(path, "status")) == "connected" and _read(os.path.join(path, "enabled")) == "enabled":
+            return name
+    return None
+
+def internal_output():
+    """The first active built-in DRM connector (e.g. DSI-1, eDP-1), or None."""
+    for path in sorted(glob.glob("/sys/class/drm/card*-*")):
+        name = os.path.basename(path).split("-", 1)[1]
+        if not name.startswith(("eDP-", "LVDS-", "DSI-")):
+            continue
+        if _read(os.path.join(path, "status")) == "connected" and _read(os.path.join(path, "enabled")) == "enabled":
+            return name
+    return None
+
+last_primary = None
+
+def set_xwayland_primary(want):
+    """Point Xwayland's RandR primary output at the external screen (or back to the internal one)."""
+    global last_primary
+    if want is False or not os.environ.get("DISPLAY"):
+        return
+    target = want or internal_output()
+    if not target:
+        return
+    try:
+        r = subprocess.run(["xrandr", "--output", target, "--primary"], capture_output=True, text=True)
+    except OSError:
+        return
+    if r.returncode == 0 and target != last_primary:
+        last_primary = target
+        note(f"xwayland primary: {target}")
+
+def place_panels():
+    if os.environ.get("PANELS_ON_EXTERNAL") == "0":
+        return
+    want = panels_output()
+    set_xwayland_primary(want)
+    if want is False:
+        return
+    try:
+        ids = subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels"],
+                             capture_output=True, text=True).stdout.split()
+    except OSError:
+        return
+    for pid in [x for x in ids if x.isdigit()]:
+        prop = f"/panels/panel-{pid}/output-name"
+        now = subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-p", prop],
+                             capture_output=True, text=True).stdout.strip()
+        if want is None and now:
+            subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-p", prop, "-r"])
+            note(f"panel-{pid}: back to Automatic (no external screen)")
+        elif want and now != want:
+            subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-p", prop, "-n", "-t", "string", "-s", want])
+            note(f"panel-{pid}: on the external screen ({want})")
+
+wallpaper_pending = None
+
+def wallpaper_reload():
+    global wallpaper_pending
+    wallpaper_pending = None
+    if USE_SWAYBG:
+        apply_swaybg()
+    elif subprocess.run(["pgrep", "-x", "xfdesktop"], capture_output=True).returncode == 0:
+        r = subprocess.run(["xfdesktop", "--reload"], capture_output=True, text=True)
+        note(f"wallpaper changed: xfdesktop --reload (rc={r.returncode})")
+    return False
+
+def wallpaper_changed(ch, prop, _value):
+    global wallpaper_pending, _propagating
+    if not prop.startswith("/backdrop/"):
+        return
+    # Unpatched Thunar on Wayland writes to monitorUnknown/workspace0/*; propagate to the focused monitor.
+    if not _propagating and prop.startswith("/backdrop/screen0/monitorUnknown/workspace0/"):
+        key = prop.rsplit("/", 1)[1]
+        if key in ("last-image", "image-style"):
+            target = focused_output()
+            if target:
+                dst = f"/backdrop/screen0/monitor{target}/workspace0/{key}"
+                _propagating = True
+                try:
+                    if key == "last-image":
+                        val = ch.get_string(prop, "")
+                        if val:
+                            ch.set_string(dst, val)
+                            ch.reset_property(prop, False)
+                            note(f"thunar monitorUnknown -> monitor{target}: {os.path.basename(val)}")
+                    elif key == "image-style":
+                        ch.set_int(dst, ch.get_int(prop, 5))
+                finally:
+                    _propagating = False
+    if wallpaper_pending:
+        GLib.source_remove(wallpaper_pending)
+    wallpaper_pending = GLib.timeout_add(100, wallpaper_reload)
+
+def init_desktop_channel():
+    Xfconf.init()
+    ch = Xfconf.Channel.get("xfce4-desktop")
+    if MANGO and not ch.has_property("/backdrop/single-workspace-mode"):
+        ch.set_int("/backdrop/single-workspace-number", 0)
+        ch.set_bool("/backdrop/single-workspace-mode", True)
+        note("mango: single-workspace mode was not set: set (one wallpaper for all workspaces)")
+    if ch.has_property("/backdrop/screen0/monitorUnknown/workspace0/last-image"):
+        ch.reset_property("/backdrop/screen0/monitorUnknown/workspace0/last-image", False)
+    ch.connect("property-changed", wallpaper_changed)
+    return ch
+
+def notice(reason):
+    global pending
+    note(reason)
+    if pending:
+        GLib.source_remove(pending)
+    pending = GLib.timeout_add(500, reload)
+
+def watch(m):
+    def change(mon, prop):
+        g = mon.get_geometry()
+        notice(f"{prop.name}: {mon.get_model()} {g.width}x{g.height}+{g.x}+{g.y}")
+    m.connect("notify::geometry", change)
+    m.connect("notify::scale-factor", change)
+
+signal.signal(signal.SIGTERM, lambda *_: (cleanup_swaybg(), raise_exit()))
+signal.signal(signal.SIGINT, lambda *_: (cleanup_swaybg(), raise_exit()))
+
+def raise_exit():
+    raise SystemExit(0)
+
+d = Gdk.Display.get_default()
+if d is None:
+    note("no Wayland display: exiting"); raise SystemExit(1)
+for i in range(d.get_n_monitors()):
+    watch(d.get_monitor(i))
+d.connect("monitor-added", lambda _d, m: (watch(m), notice(f"added: {m.get_model()}")))
+d.connect("monitor-removed", lambda _d, m: notice(f"removed: {m.get_model()}"))
+note(f"watching {d.get_n_monitors()} screens (backend={'swaybg' if USE_SWAYBG else 'xfdesktop'})")
+desktop_channel = init_desktop_channel()
+last_layout = layout()
+if USE_SWAYBG:
+    apply_swaybg(force=True)
+GLib.timeout_add(1500, lambda: (place_panels(), False)[1])
+GLib.MainLoop().run()

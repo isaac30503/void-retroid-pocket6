@@ -1,0 +1,14 @@
+# SM8550 UFS needs up to 3 seconds for UIC completion across suspend.
+if [ -w /sys/module/ufshcd_core/parameters/uic_cmd_timeout ]; then
+    echo 3000 > /sys/module/ufshcd_core/parameters/uic_cmd_timeout
+fi
+
+# FEX-Emu binfmt_misc registration (x86 and x86_64; never register box64 globally).
+modprobe binfmt_misc 2>/dev/null || true
+if [ -d /proc/sys/fs/binfmt_misc ]; then
+    mountpoint -q /proc/sys/fs/binfmt_misc || mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc
+    for f in /etc/binfmt.d/FEX-x86.conf /etc/binfmt.d/FEX-x86_64.conf; do
+        name=$(basename "$f" .conf)
+        [ -e "/proc/sys/fs/binfmt_misc/$name" ] || cat "$f" > /proc/sys/fs/binfmt_misc/register
+    done
+fi

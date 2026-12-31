@@ -1,0 +1,103 @@
+#!/usr/bin/python3
+# steam-loading — Pantalla de carga de Modo Juego mientras arranca Steam (Retroid Pocket 6).
+# Muestra los frames de /usr/local/share/steam-loading/ ("Steam B") a pantalla completa dentro de
+# gamescope y se cierra guiado por eventos (xprop -spy GAMESCOPE_FOCUSABLE_WINDOWS) al abrirse Steam.
+import os, subprocess, sys, time
+print(time.strftime("== %F %T: ") + "steam-loading: starting", flush=True)
+os.environ["GDK_BACKEND"] = "x11"
+import gi
+gi.require_version("Gtk", "3.0"); gi.require_version("GdkX11", "3.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, GdkX11
+
+THEME = "/usr/local/share/steam-loading"
+
+def theme_option(key, default):
+    try:
+        for line in open(f"{THEME}/steam-loading.plymouth"):
+            if line.strip().startswith(key + "="):
+                return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return default
+
+try: VALIGN = float(theme_option("VerticalAlignment", ".5"))
+except ValueError: VALIGN = .5
+MAXIMUM = 180
+IGNORE = {"mangoapp", "steam-loading", "python3"}
+
+def log(m): print(time.strftime("== %F %T: ") + "steam-loading: " + m, flush=True)
+
+frames = []
+i = 1
+while True:
+    p = f"{THEME}/throbber-{i:04d}.png"
+    if not os.path.exists(p):
+        break
+    try:
+        frames.append(GdkPixbuf.Pixbuf.new_from_file(p))
+        i += 1
+    except GLib.Error:
+        break
+
+win = Gtk.Window()
+win.set_decorated(False)
+_scr = Gdk.Screen.get_default()
+SW, SH = _scr.get_width(), _scr.get_height()
+win.set_default_size(SW, SH)
+win.move(0, 0)
+area = Gtk.DrawingArea()
+win.add(area)
+step = [0]
+
+def draw(w, cr):
+    W, H = w.get_allocated_width(), w.get_allocated_height()
+    cr.set_source_rgb(0, 0, 0); cr.paint()
+    if W < SW or H < SH:
+        return False
+    if frames:
+        f = frames[step[0] % len(frames)]
+        Gdk.cairo_set_source_pixbuf(cr, f, (W - f.get_width()) // 2, round(H * VALIGN) - f.get_height() // 2)
+        cr.paint()
+    return False
+area.connect("draw", draw)
+
+def spin():
+    step[0] += 1; area.queue_draw(); return True
+GLib.timeout_add(33, spin)
+
+def leave(reason):
+    log(reason); Gtk.main_quit(); return False
+
+def name(pid):
+    try: return open(f"/proc/{pid}/comm").read().strip()
+    except OSError: return ""
+
+def notice(source, cond):
+    line = source.readline()
+    if not line:
+        return False
+    nums = [int(n) for n in line.replace(",", " ").split("=")[-1].split() if n.isdigit()]
+    for i in range(0, len(nums) - 2, 3):
+        window, pid = nums[i], nums[i + 2]
+        if window != xid and pid != os.getpid() and name(pid) not in IGNORE:
+            leave(f"the window of {name(pid) or pid} appeared; leaving")
+            return False
+    return True
+
+win.connect("destroy", Gtk.main_quit)
+win.fullscreen()
+win.show_all()
+xid = win.get_window().get_xid()
+APPID = os.environ.get("LOADING_APPID", "7")
+xprop = lambda *a: subprocess.run(["xprop", *a], capture_output=True, text=True).stdout
+xprop("-id", str(xid), "-f", "STEAM_GAME", "32c", "-set", "STEAM_GAME", APPID)
+xprop("-root", "-f", "GAMESCOPECTRL_BASELAYER_APPID", "32c", "-set", "GAMESCOPECTRL_BASELAYER_APPID", APPID)
+spy = subprocess.Popen(["xprop", "-root", "-spy", "GAMESCOPE_FOCUSABLE_WINDOWS"],
+                       stdout=subprocess.PIPE, text=True, bufsize=1)
+GLib.io_add_watch(spy.stdout, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, notice)
+GLib.timeout_add_seconds(MAXIMUM, leave, f"{MAXIMUM} s without notice from Steam; leaving")
+log(f"on screen (window {xid:#x}, {SW}x{SH}, {len(frames)} frames)")
+Gtk.main()
+spy.kill()
+if xprop("-root", "GAMESCOPECTRL_BASELAYER_APPID").strip().endswith("= " + APPID):
+    xprop("-root", "-remove", "GAMESCOPECTRL_BASELAYER_APPID")

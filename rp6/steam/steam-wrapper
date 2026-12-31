@@ -1,0 +1,24 @@
+#!/bin/sh
+# Native ARM64 Steam wrapper for Void Linux aarch64 (Retroid Pocket 6).
+# Runs Steam natively on the host (with Void's gtk+ and libibus) and puts
+# steam-runtime-steamrt/bin on PATH so steam-runtime-launcher-service is found
+# while python3, FEX and xdg-utils remain directly accessible.
+STEAMROOT="${HOME}/.local/share/Steam"
+RT="${STEAMROOT}/steamrtarm64"
+SRL="${RT}/pv-runtime/steam-runtime-steamrt"
+
+export SYSTEM_PATH="${PATH}"
+export SYSTEM_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+export FUSERMOUNT_PROG="/usr/bin/fusermount3"
+export STEAMLINK_V4L2_RESET_AFTER_LAST_BUF=1
+
+if [ -d "${SRL}/bin" ]; then
+    export PATH="${SRL}/bin:${PATH}"
+fi
+export LD_LIBRARY_PATH="${RT}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+
+while true; do
+    "${RT}/steam" "$@"
+    rc=$?
+    [ "$rc" -eq 42 ] || exit "$rc"
+done

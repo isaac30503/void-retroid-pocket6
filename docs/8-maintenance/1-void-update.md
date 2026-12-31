@@ -28,7 +28,9 @@ root required).
          RootFS mount, `FEX-x86_64` in `binfmt_misc` (and absence of global `box64`), plus upstream `FEX-YYMM` tags.
        - **`InputPlumber`**: `ldd` + upstream `ShadowBlip/InputPlumber` release tags.
        - **`lsfg-vk`**: `ldd` + Vulkan implicit layer JSON + upstream `decky-lsfg-vk` release tags (reads
-         `~/.local/lib/liblsfg-vk.version`).
+         `~/.local/lib/liblsfg-vk.version`); stays `OK` (`v1, Panel`) while Panel de Control's `lsfg_shared.py`
+         still requires v1 `lib/liblsfg-vk.so` on ARM64, and automatically flips to `NOTE` once Panel de Control
+         drops that v1 pin.
        - **`quick-settings`** (`libquicksettings.so`) and **`Decky Loader`** (`PluginLoader`): `ldd` library checks.
 
 ## Check (Verified Live 2026-12-30)

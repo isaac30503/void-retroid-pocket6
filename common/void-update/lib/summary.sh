@@ -306,16 +306,19 @@ vu_summary() {
         fi
     fi
     if [ -e ~/.local/lib/liblsfg-vk.so ]; then
-        local lsfg_bad=() lsfg_ver='' lsfg_newest
+        local lsfg_bad=() lsfg_ver='' lsfg_newest pdc_lsfg=~/homebrew/plugins/"Panel de Control"/py_modules/upscalers/lsfg_shared.py pdc_v1=0
         [ -f ~/.local/lib/liblsfg-vk.version ] && lsfg_ver=$(head -1 ~/.local/lib/liblsfg-vk.version | tr -d '[:space:]')
         missing=$(vu_missing ~/.local/lib/liblsfg-vk.so | tr '\n' ' ' | sed 's/ $//')
         [ -n "$missing" ] && lsfg_bad+=("$(t "missing libraries: %s" "$missing")")
         [ -f ~/.local/share/vulkan/implicit_layer.d/VkLayer_LS_frame_generation.json ] || lsfg_bad+=("$(t "missing Vulkan implicit layer JSON")")
         lsfg_newest=$(vu_latest_git_tag https://github.com/xXJSONDeruloXx/decky-lsfg-vk.git 'v*')
+        [ -f "$pdc_lsfg" ] && grep -q 'lib/liblsfg-vk\.so' "$pdc_lsfg" 2>/dev/null && pdc_v1=1
         if [ ${#lsfg_bad[@]} -gt 0 ]; then
             lines+=("WARNING|lsfg-vk|$(t "%s problem(s)" "${#lsfg_bad[@]}")|lsfg-vk: $(printf '%s; ' "${lsfg_bad[@]}" | sed 's/; $//') (reinstall: sh <repo>/common/steam/install-lsfg-vk-arm64.sh)")
+        elif [ -n "$lsfg_ver" ] && [ -n "$lsfg_newest" ] && [ "$lsfg_ver" != "$lsfg_newest" ] && [ $pdc_v1 -eq 1 ]; then
+            lines+=("OK|lsfg-vk|$(t "%s (v1, Panel)" "$lsfg_ver")|$(t "lsfg-vk %s (v1) finds its libraries; upstream %s is v2, kept on v1 while Panel de Control ARM64 requires liblsfg-vk.so" "$lsfg_ver" "$lsfg_newest")")
         elif [ -n "$lsfg_ver" ] && [ -n "$lsfg_newest" ] && [ "$lsfg_ver" != "$lsfg_newest" ]; then
-            lines+=("NOTE|lsfg-vk|$(t "%s → %s" "$lsfg_ver" "$lsfg_newest")|$(t "lsfg-vk %s finds its libraries; upstream published %s (common/steam/install-lsfg-vk-arm64.sh)" "$lsfg_ver" "$lsfg_newest")")
+            lines+=("NOTE|lsfg-vk|$(t "%s → %s" "$lsfg_ver" "$lsfg_newest")|$(t "lsfg-vk %s finds its libraries; Panel de Control no longer pins v1 liblsfg-vk.so, ready to evaluate %s (common/steam/install-lsfg-vk-arm64.sh)" "$lsfg_ver" "$lsfg_newest")")
         else
             lines+=("OK|lsfg-vk|$(t "%s, libs ok" "${lsfg_ver:-ok}")|$(t "lsfg-vk %s finds its libraries and Vulkan layer JSON" "${lsfg_ver:-}")")
         fi

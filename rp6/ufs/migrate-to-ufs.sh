@@ -128,6 +128,7 @@ mount "$EFI_DEV" "$MNT_EFI"
 if [ -d "$MNT_EFI/loader" ] && [ ! -d "$MNT_EFI/loader.armada.bak" ]; then
     cp -a "$MNT_EFI/loader" "$MNT_EFI/loader.armada.bak"
 fi
+rm -f "$MNT_EFI/loader/entries"/armada-ostree-*.conf
 rsync -a --no-perms --no-owner --no-group --exclude='loader/entries/*' /boot/efi/ "$MNT_EFI/"
 mkdir -p "$MNT_EFI/loader/entries"
 if [ -f /boot/efi/loader/entries/void-rp6.conf ]; then

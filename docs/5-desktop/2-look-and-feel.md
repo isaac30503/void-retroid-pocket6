@@ -118,6 +118,11 @@ monitor_rule=name:DSI-1,x:1920,y:0,rr:1
 - `fastfetch-2.73.1_1` greeting (`Retroid Pocket 6`, `sm8550`, `Turnip Adreno 740`, both displays and battery) +
   `bash` → `fish` via `~/.bashrc.d/99-exec-fish.sh` + CRT green `xfce4-terminal` (`#102010` / `#88A827` / `#F4FFD1`).
 - `firefox-162.0.2_1` installed from official Void `aarch64` repositories.
+- **Dark mode for Wayland/portal apps (Firefox, GTK4):** `gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'`
+  and `gtk-application-prefer-dark-theme=1` + `gtk-theme-name=Orchis-WinGreen-Dark-Compact` in
+  `~/.config/gtk-{3.0,4.0}/settings.ini`.
+- **Zero-flicker wallpaper on rotated `DSI-1`:** `xfconf-query -c xfce4-session -p /sessions/FailsafeWayland/Count -n -t int -s 3`
+  (removes `xfdesktop` from the Wayland session so it does not draw a zoomed backdrop over `swaybg`).
 
 ## Known Issues & Troubleshooting
 

@@ -26,8 +26,10 @@ sudo xbps-install inotify-tools MangoHud-mangoapp
     --default-touch-mode 4 --hide-cursor-delay 3000 --fade-out-duration 200 -O "*,DSI-1"` (external `DP-1` when
     docked, internal `DSI-1` rotated horizontally when handheld; `--custom-refresh-rates` omitted because stock Void
     `gamescope 3.17.3` does not have that Armada patch).
-  - Starts `pipewire`, `wireplumber`, and `pipewire-pulse` if not already running (since `retroid-void` uses XDG
-    autostart rather than `/etc/pipewire/pipewire.conf.d/`) and stops them on exit.
+  - Starts the main `pipewire` daemon if not already running (matching `^(/usr/bin/)?pipewire$` and cleaning any
+    orphaned `pipewire -c pipewire-pulse.conf` left over from a previous session; `wireplumber` and `pipewire-pulse`
+    are spawned cleanly by `pipewire` itself via `/etc/pipewire/pipewire.conf.d/{10-wireplumber,20-pipewire-pulse}.conf`),
+    and stops it on exit.
   - Starts `mangoapp` with `MANGOHUD_CONFIGFILE` initialized to `no_display`.
   - Runs `/usr/local/bin/steam-loading` (124 vector frames of the "Steam B" theme in `/usr/local/share/steam-loading/`,
     matching `void-legion-go2`) before `mangoapp`, closing event-driven when `steamwebhelper` maps its first window.

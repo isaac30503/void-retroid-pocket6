@@ -17,8 +17,11 @@ sudo sh rp6/storage/microsd-at-boot.sh      # --remove undoes it
   while the system is running.
 - In Steam (**Settings → Storage**), add `/mnt/microsd` once so Steam picks up the existing `steamapps/` library.
 
-## Check
+## Check (Verified Live 2026-12-30)
 
 ```bash
 findmnt /mnt/microsd
 ```
+
+Verified on `retroid-void` (internal UFS 3.1 + `primary` `117G` `ext4` microSD mounted at `/mnt/microsd`;
+`audit-void-arm.sh` confirms `16/16` pieces present with `0` missing items).

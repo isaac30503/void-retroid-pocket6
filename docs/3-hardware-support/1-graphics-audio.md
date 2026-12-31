@@ -55,3 +55,11 @@ permissions to `/dev/snd/*` and all firmware blobs load cleanly at boot.
   - *Fix:* Reboot (or `udevadm control --reload && udevadm trigger --subsystem-match=sound`); nodes become
     `root:audio 0660` and `aplay -l` detects `AYN-Odin2`.
 - **Package name for `vulkaninfo` / `vkcube`:** capitalized in Void as `Vulkan-Tools` (not `vulkan-tools`).
+- **Firefox dropdown/autocomplete selection flickering on Wayland (Adreno 740 `freedreno` GL):**
+  - *Cause:* `mesa-dri` (`msm_dri.so`) over Wayland-EGL flickers/jumps when navigating Firefox URL bar or YouTube
+    search suggestions with keyboard or D-pad (confirmed eliminated under `LIBGL_ALWAYS_SOFTWARE=1` and XWayland).
+  - *Fix:* Run Firefox with `MESA_LOADER_DRIVER_OVERRIDE=zink` (OpenGL over Adreno 740 Vulkan Turnip,
+    `/usr/lib/libvulkan_freedreno.so`), keeping native Wayland and full GPU acceleration:
+    - Install `rp6/desktop/firefox-zink` as `~/.local/bin/firefox` (covers terminal and `mangowc` keybinds).
+    - Override `~/.local/share/applications/firefox.desktop` (`Exec=env MESA_LOADER_DRIVER_OVERRIDE=zink /usr/bin/firefox …`)
+      for panel launchers, Whisker menu, and `xdg-open`.

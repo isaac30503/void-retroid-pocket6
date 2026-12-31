@@ -1,0 +1,5 @@
+#!/bin/sh
+# Run Firefox on Wayland with Mesa Zink (OpenGL over Adreno 740 Vulkan Turnip)
+# to avoid freedreno GL (msm_dri.so) Wayland-EGL dropdown/autocomplete flicker.
+export MESA_LOADER_DRIVER_OVERRIDE=zink
+exec /usr/bin/firefox "$@"

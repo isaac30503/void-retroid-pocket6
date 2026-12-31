@@ -243,6 +243,25 @@ vu_summary() {
         else
             lines+=("OK|kernel|$(t "%s (custom)" "$latest")|$(t "custom Device Tree kernel %s (Armada upstream unchecked; Void's stock linux does not boot this device)" "$latest")")
         fi
+
+        # SM8550 hardware runtime invariants (read-only, no root): UFS suspend quirk + V4L2 symlinks
+        local hw_bad=() uic
+        if [ -r /sys/module/ufshcd_core/parameters/uic_cmd_timeout ]; then
+            uic=$(tr -d '[:space:]' < /sys/module/ufshcd_core/parameters/uic_cmd_timeout)
+            [ "$uic" = "3000" ] || hw_bad+=("$(t "UFS uic_cmd_timeout=%s (expected 3000; check /etc/rc.local)" "$uic")")
+        fi
+        for v in /dev/video-enc0 /dev/video-dec0; do
+            [ -L "$v" ] || hw_bad+=("$(t "missing %s symlink (sudo sh rp6/remoteplay/install-remoteplay.sh)" "$v")")
+        done
+        if [ -r /boot/efi/loader/entries ]; then
+            [ -f /boot/efi/loader/entries/void-rp6.conf ] || hw_bad+=("$(t "missing OpenABL entry void-rp6.conf")")
+            [ -f /boot/efi/loader/entries/void-rp6-fallback.conf ] || hw_bad+=("$(t "missing OpenABL fallback entry void-rp6-fallback.conf")")
+        fi
+        if [ ${#hw_bad[@]} -gt 0 ]; then
+            lines+=("WARNING|rp6-hw|$(t "%s problem(s)" "${#hw_bad[@]}")|SM8550 hardware: $(printf '%s; ' "${hw_bad[@]}" | sed 's/; $//')")
+        else
+            lines+=("OK|rp6-hw|$(t "UFS 3000, V4L2 ok")|$(t "SM8550 UFS suspend quirk (uic_cmd_timeout=3000) and V4L2 encode/decode symlinks ok")")
+        fi
     else
         local recommended series
         recommended=$(xbps-query -R -p pkgver linux 2>/dev/null | sed -E 's/^linux-([0-9]+\.[0-9]+).*/\1/')
@@ -283,18 +302,26 @@ vu_summary() {
         known+=("$n"); l=$(vu_local_line "$n" "$(t "its patch")" "$(t "what it fixed is lost")"); [ -n "$l" ] && lines+=("$l")
     done
 
-    # Programs that do not come from xbps (official binaries / extracted / compiled locally): libraries + upstream
+    # Programs that do not come from xbps (official binaries / extracted / compiled locally): libraries + live + upstream
     local missing newest cur
     if [ -e /usr/bin/inputplumber ] && [ -z "$(xbps-query -o /usr/bin/inputplumber 2>/dev/null)" ]; then
+        local ip_bad=() ip_td
         missing=$(vu_missing /usr/bin/inputplumber | tr '\n' ' ' | sed 's/ $//')
+        [ -n "$missing" ] && ip_bad+=("$(t "does NOT find: %s (install providing package via xbps-query -Ro '*/<lib>')" "$missing")")
+        ip_td=$(dbus-send --system --print-reply --dest=org.shadowblip.InputPlumber \
+            /org/shadowblip/InputPlumber/CompositeDevice0 org.freedesktop.DBus.Properties.Get \
+            string:org.shadowblip.Input.CompositeDevice string:TargetDevices 2>/dev/null || true)
+        if [ -n "$ip_td" ] && ! grep -q 'keyboard' <<< "$ip_td"; then
+            ip_bad+=("$(t "CompositeDevice0 missing keyboard target (Volume Up on gpio-keys disabled; check retroid-pocket-6.toml)")")
+        fi
         cur=$(/usr/bin/inputplumber --version 2>/dev/null | awk '{print $2}' | sed 's/^/v/')
         newest=$(vu_latest_git_tag https://github.com/ShadowBlip/InputPlumber.git 'v*')
-        if [ -n "$missing" ]; then
-            lines+=("WARNING|InputPlumber|$(t "missing: %s" "$missing")|$(t "InputPlumber (official binary) does NOT find: %s. Install the Void package that provides it (%s) or update InputPlumber (docs/3-hardware-support/2-controllers.md)" "$missing" "xbps-query -Ro '*/<library>'")")
+        if [ ${#ip_bad[@]} -gt 0 ]; then
+            lines+=("WARNING|InputPlumber|$(t "%s problem(s)" "${#ip_bad[@]}")|InputPlumber: $(printf '%s; ' "${ip_bad[@]}" | sed 's/; $//') (docs/3-hardware-support/2-controllers.md)")
         elif [ -n "$cur" ] && [ -n "$newest" ] && [ "$cur" != "$newest" ]; then
-            lines+=("NOTE|InputPlumber|$(t "%s → %s" "$cur" "$newest")|$(t "InputPlumber %s finds its libraries; upstream published %s (docs/3-hardware-support/2-controllers.md)" "$cur" "$newest")")
+            lines+=("NOTE|InputPlumber|$(t "%s → %s" "$cur" "$newest")|$(t "InputPlumber %s finds its libraries and targets; upstream published %s (docs/3-hardware-support/2-controllers.md)" "$cur" "$newest")")
         else
-            lines+=("OK|InputPlumber|$(t "%s, libs ok" "${cur:-ok}")|$(t "InputPlumber %s finds its libraries" "${cur:-}")")
+            lines+=("OK|InputPlumber|$(t "%s, ok" "${cur:-ok}")|$(t "InputPlumber %s finds its libraries and keeps keyboard+gamepad targets" "${cur:-}")")
         fi
     fi
     if [ -x /usr/bin/FEX ] && [ -z "$(xbps-query -o /usr/bin/FEX 2>/dev/null)" ]; then
@@ -340,10 +367,39 @@ vu_summary() {
         if [ -z "$missing" ]; then lines+=("OK|quick-sett|$(t "libraries ok")|$(t "quick-settings native panel plugin finds its libraries")")
         else lines+=("WARNING|quick-sett|$(t "missing: %s" "$missing")|$(t "quick-settings panel plugin does NOT find: %s. Rebuild natively (docs/5-desktop/2-look-and-feel.md)" "$missing")"); fi
     fi
+    # Native ARM64 Steam (steamrtarm64) + Proton-CachyOS SLR
+    if [ -x ~/.local/share/Steam/steamrtarm64/steam ]; then
+        local st_bad=() sp
+        [ -x /usr/bin/steam ] || st_bad+=("$(t "missing /usr/bin/steam wrapper")")
+        [ -L ~/.steam/steam ] || st_bad+=("$(t "missing ~/.steam/steam symlink")")
+        [ -L ~/.steam/sdkarm64 ] || st_bad+=("$(t "missing ~/.steam/sdkarm64 symlink")")
+        for sp in gtk+ libibus lsof; do xbps-query "$sp" >/dev/null 2>&1 || st_bad+=("$(t "missing host package %s" "$sp")"); done
+        if [ ${#st_bad[@]} -gt 0 ]; then
+            lines+=("WARNING|steam-arm64|$(t "%s problem(s)" "${#st_bad[@]}")|steam-arm64: $(printf '%s; ' "${st_bad[@]}" | sed 's/; $//') (docs/6-game-mode/2-steam-arm64.md)")
+        else
+            lines+=("OK|steam-arm64|$(t "wrapper+deps ok")|$(t "steamrtarm64 wrapper, ~/.steam symlinks and host deps (gtk+, libibus, lsof) ok")")
+        fi
+    fi
+    if [ -r "${VU_PROTON_VER:-}" ]; then
+        local p_cur p_new
+        p_cur=$(tr -d '[:space:]' < "$VU_PROTON_VER")
+        p_new=$(vu_proton_latest_tag 2>/dev/null || true)
+        if [ -n "$p_new" ] && [ "$p_new" != "$p_cur" ]; then
+            lines+=("NOTE|Proton|$(t "%s → %s" "$p_cur" "$p_new")|$(t "Proton-CachyOS SLR (%s): update available (%s); run void-update --install-proton-cachyos" "$p_cur" "$p_new")")
+        else
+            lines+=("OK|Proton|$(t "%s" "$p_cur")|$(t "Proton-CachyOS SLR (%s) up to date" "$p_cur")")
+        fi
+    fi
     if [ -x ~/homebrew/services/PluginLoader ]; then
+        local dk_bad=()
         missing=$(vu_missing ~/homebrew/services/PluginLoader | tr '\n' ' ' | sed 's/ $//')
-        if [ -z "$missing" ]; then lines+=("OK|Decky|$(t "libraries ok")|$(t "Decky Loader (PluginLoader) finds its libraries")")
-        else lines+=("WARNING|Decky|$(t "missing: %s" "$missing")|$(t "Decky Loader (PluginLoader) does NOT find: %s (common/steam/install-decky-arm64.sh)" "$missing")"); fi
+        [ -n "$missing" ] && dk_bad+=("$(t "missing libraries: %s" "$missing")")
+        grep -q ':0539 ' /proc/net/tcp 2>/dev/null || dk_bad+=("$(t "not listening on 127.0.0.1:1337 (check sudo sv status decky)")")
+        if [ ${#dk_bad[@]} -gt 0 ]; then
+            lines+=("WARNING|Decky|$(t "%s problem(s)" "${#dk_bad[@]}")|Decky Loader: $(printf '%s; ' "${dk_bad[@]}" | sed 's/; $//') (common/steam/install-decky-arm64.sh)")
+        else
+            lines+=("OK|Decky|$(t "listening :1337")|$(t "Decky Loader (PluginLoader) finds its libraries and listens on 127.0.0.1:1337")")
+        fi
     fi
     if [ -e /usr/local/lib/xdg-desktop-portal-gamescope ]; then
         missing=$(vu_missing /usr/local/lib/xdg-desktop-portal-gamescope | tr '\n' ' ' | sed 's/ $//')
@@ -370,6 +426,9 @@ vu_summary() {
         if [ ! -x ~/.cargo/bin/cargo ] && ! command -v cargo >/dev/null 2>&1; then
             bad+=("$(t "to rebuild it, missing cargo (%s)" "sudo xbps-install -S rust cargo")")
         fi
+        local sm_bus
+        sm_bus=$(dbus-send --system --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner string:com.steampowered.SteamOSManager1 2>/dev/null | awk '/boolean/{print $2}')
+        [ "${sm_bus:-}" = "true" ] || bad+=("$(t "com.steampowered.SteamOSManager1 not active on system D-Bus (check sudo sv status steamos-manager)")")
         tag=$(grep -oE 'v[0-9][0-9.]*[0-9]' <<< "$pkg" | head -1)
         url=https://gitlab.steamos.cloud/holo/steamos-manager.git
         newest=$(timeout 30 git ls-remote --tags --refs "$url" 'v*' 2>/dev/null | sed -nE 's#.*refs/tags/(v[0-9]+(\.[0-9]+)*)$#\1#p' | sort -V | tail -1)
@@ -408,6 +467,14 @@ vu_summary() {
         if [ ${#bad[@]} -eq 0 ]; then lines+=("OK|extest|$(t "can be rebuilt")|$(t "extest finds its libraries and can be rebuilt (~/.rustup, ~/.cargo, ~/src/extest, gcc-multilib)")")
         else lines+=("WARNING|extest|$(t "%s problem(s)" "${#bad[@]}")|extest: $(printf '%s; ' "${bad[@]}" | sed 's/; $//')"); fi
     fi
+
+    # runit vs D-Bus / init invariants (only prints a line if violated)
+    local init_bad=() svc
+    for svc in rtkit polkitd; do
+        [ -e "/var/service/$svc" ] && init_bad+=("$(t "/var/service/%s linked (D-Bus starts it on demand; sudo rm /var/service/%s)" "$svc" "$svc")")
+    done
+    [ -e /run/systemd/system ] && init_bad+=("$(t "/run/systemd/system exists on a runit system")")
+    [ ${#init_bad[@]} -gt 0 ] && lines+=("WARNING|runit|$(t "%s problem(s)" "${#init_bad[@]}")|runit invariants: $(printf '%s; ' "${init_bad[@]}" | sed 's/; $//')")
 
     # systemd-compat (lib/systemd.sh): programs written for systemd, and whether one changed how it calls it
     l=$(vu_systemd_line); [ -n "$l" ] && lines+=("$l")

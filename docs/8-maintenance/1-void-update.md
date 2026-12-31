@@ -25,15 +25,22 @@ root required).
      - Skips the Legion patched `xfdesktop` / `Thunar` checks when `wallpaper-watcher` drives `swaybg`.
      - Accepts system `cargo` (`command -v cargo`, Void's `rust`/`cargo` packages) in addition to `~/.cargo/bin/cargo`
        for `steamos-manager` rebuild readiness.
-     - Checks all non-xbps ARM64/RP6 components for missing shared libraries (`ldd`) and upstream releases:
+     - Checks all non-xbps ARM64/RP6 components, runtime health, and invariants (read-only, no root):
+       - **`rp6-hw`**: SM8550 UFS suspend quirk (`uic_cmd_timeout=3000`) and V4L2 `/dev/video-{enc,dec}0` symlinks.
        - **`FEX-Emu`**: `FEX`, `libFEXCore.so`, `HostThunks/*.so`, `HostThunks_32/*.so`, `/usr/share/guestos/fex-mesa`
          RootFS mount, `FEX-x86_64` in `binfmt_misc` (and absence of global `box64`), plus upstream `FEX-YYMM` tags.
-       - **`InputPlumber`**: `ldd` + upstream `ShadowBlip/InputPlumber` release tags.
+       - **`InputPlumber`**: `ldd`, live `CompositeDevice0` `keyboard` target (Volume Up on `gpio-keys`), and upstream
+         `ShadowBlip/InputPlumber` release tags.
+       - **`steam-arm64` & `Proton`**: `/usr/bin/steam` wrapper, `~/.steam/{steam,sdkarm64}` symlinks, host deps
+         (`gtk+`, `libibus`, `lsof`), and `Proton-CachyOS (SLR)` version vs GitHub `releases/latest`.
        - **`lsfg-vk`**: `ldd` + Vulkan implicit layer JSON + upstream `decky-lsfg-vk` release tags (reads
          `~/.local/lib/liblsfg-vk.version`); stays `OK` (`v1, Panel`) while Panel de Control's `lsfg_shared.py`
          still requires v1 `lib/liblsfg-vk.so` on ARM64, and automatically flips to `NOTE` once Panel de Control
          drops that v1 pin.
-       - **`quick-settings`** (`libquicksettings.so`) and **`Decky Loader`** (`PluginLoader`): `ldd` library checks.
+       - **`quick-settings`** (`libquicksettings.so`), **`Decky Loader`** (`ldd` + TCP `127.0.0.1:1337`), and
+         **`steamos-manager`** (`ldd` + `sha256` + build deps + live `com.steampowered.SteamOSManager1` D-Bus owner).
+       - **`runit` invariants** (only shown on violation): warns if `/var/service/{rtkit,polkitd}` or
+         `/run/systemd/system` appear.
 
 ## Check (Verified Live 2026-12-30)
 

@@ -228,9 +228,21 @@ vu_summary() {
     fi
 
     # Kernel series: on Device Tree ARM64 with a custom kernel (e.g. SM8550 RP6, not Void's "linux" package),
-    # Void's stock "linux" metapackage cannot boot the device; otherwise compare against Void's recommended series.
+    # Void's stock "linux" metapackage cannot boot the device; track Armada's SM8550 kernel (read-only) instead.
     if [ -r /proc/device-tree/compatible ] && ! xbps-query linux >/dev/null 2>&1; then
-        lines+=("OK|kernel|$(t "%s (custom)" "$latest")|$(t "custom Device Tree kernel %s (Void's stock linux does not boot this device)" "$latest")")
+        local armada_kver armada_norm latest_norm
+        armada_kver=$(curl -fsSL --max-time 8 https://raw.githubusercontent.com/armada-os/armada/main/packages/kernel/BASE.env 2>/dev/null \
+            | sed -nE 's/^VERSION=([0-9]+(\.[0-9]+)*).*$/\1/p' | head -1)
+        armada_norm=$(sed -E 's/(\.0)+$//' <<< "${armada_kver:-}")
+        latest_norm=$(sed -E 's/(\.0)+$//' <<< "$latest")
+        if [ -n "$armada_norm" ] && [ "$armada_norm" != "$latest_norm" ] \
+            && { xbps-uhelper cmpver "k-${armada_norm}_1" "k-${latest_norm}_1"; [ $? -eq 1 ]; }; then
+            lines+=("NOTE|kernel|$(t "%s → %s (Armada)" "$latest" "$armada_kver")|$(t "custom SM8550 kernel %s; Armada upstream is at %s (github.com/armada-os/armada/tree/main/packages/kernel). Updating is optional and manual: never install Void's stock linux, and always keep %s as a fallback entry in OpenABL" "$latest" "$armada_kver" "$latest")")
+        elif [ -n "$armada_kver" ]; then
+            lines+=("OK|kernel|$(t "%s (Armada)" "$latest")|$(t "custom Device Tree kernel %s (matches Armada upstream %s; Void's stock linux does not boot this device)" "$latest" "$armada_kver")")
+        else
+            lines+=("OK|kernel|$(t "%s (custom)" "$latest")|$(t "custom Device Tree kernel %s (Armada upstream unchecked; Void's stock linux does not boot this device)" "$latest")")
+        fi
     else
         local recommended series
         recommended=$(xbps-query -R -p pkgver linux 2>/dev/null | sed -E 's/^linux-([0-9]+\.[0-9]+).*/\1/')

@@ -18,8 +18,10 @@ root required).
    - `proton-cachyos.sh`: `vu_proton_arch()` returns `arm64` when `uname -m` is `aarch64` so Proton-CachyOS tracking
      never pulls an `x86_64` archive.
    - `summary.sh`:
-     - On Device Tree ARM64 without Void's stock `linux` package, reports the custom SM8550 kernel as `OK` instead
-       of warning against Void's `6.18` `linux` metapackage.
+     - On Device Tree ARM64 without Void's stock `linux` package, tracks Armada's upstream SM8550 kernel version
+       (`armada-os/armada` `packages/kernel/BASE.env`, read-only) instead of Void's `6.18` `linux` metapackage:
+       reports `NOTE` (`ℹ`) when Armada publishes a newer kernel (always reminding to keep the current kernel as an
+       OpenABL fallback), or `OK` when up to date / offline.
      - Skips the Legion patched `xfdesktop` / `Thunar` checks when `wallpaper-watcher` drives `swaybg`.
      - Accepts system `cargo` (`command -v cargo`, Void's `rust`/`cargo` packages) in addition to `~/.cargo/bin/cargo`
        for `steamos-manager` rebuild readiness.

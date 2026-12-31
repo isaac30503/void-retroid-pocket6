@@ -63,3 +63,15 @@ permissions to `/dev/snd/*` and all firmware blobs load cleanly at boot.
     - Install `rp6/desktop/firefox-zink` as `~/.local/bin/firefox` (covers terminal and `mangowc` keybinds).
     - Override `~/.local/share/applications/firefox.desktop` (`Exec=env MESA_LOADER_DRIVER_OVERRIDE=zink /usr/bin/firefox …`)
       for panel launchers, Whisker menu, and `xdg-open`.
+
+## Audio Priority and Interactive Control (`audio-priority`, `audio-ctrl`)
+
+Inherited from `void-legion-go2` (`common/fish/functions/{audio-ctrl,audio-priority}.fish` +
+`rp6/wireplumber/51-audio-priority.conf` installed to `~/.config/wireplumber/wireplumber.conf.d/51-audio-priority.conf`,
+with `wpctl settings -s node.restore-default-targets false`):
+
+- **Output priority (lowest → highest):** UGREEN USB monitor (`5000`) < RP6 speakers (`6000`) < DisplayPort external
+  monitor (`7000`) < RP6 3.5 mm headphones (`8000`) < Bluetooth `METHOD 360 ANC` (`9000`).
+- **Input priority (lowest → highest):** Bluetooth HFP (`5000`) < RP6 internal mic (`6000`) < 3.5 mm headset mic
+  (`7000`) < UGREEN USB mic (`8000`).
+- Run `audio-ctrl` in `fish` to adjust volume/input interactively, or `audio-priority` to reorder priorities live.

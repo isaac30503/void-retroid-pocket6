@@ -14,9 +14,15 @@ root required).
    - `~/.local/share/applications/void-update.desktop`
    - `~/.config/fish/completions/void-update.fish`
    - `~/.config/autostart/void-update-tray.desktop` (enabled via `void-update --tray --enable`)
-3. **ARM64 adaptation (`~/.local/lib/void-update/lib/proton-cachyos.sh`):**
-   - `vu_proton_arch()` returns `arm64` when `uname -m` is `aarch64` so Proton-CachyOS tracking never pulls an
-     `x86_64` archive.
+3. **ARM64 / RP6 adaptations (`common/void-update/lib/`):**
+   - `proton-cachyos.sh`: `vu_proton_arch()` returns `arm64` when `uname -m` is `aarch64` so Proton-CachyOS tracking
+     never pulls an `x86_64` archive.
+   - `summary.sh`:
+     - On Device Tree ARM64 without Void's stock `linux` package, reports the custom SM8550 kernel as `OK` instead
+       of warning against Void's `6.18` `linux` metapackage.
+     - Skips the Legion patched `xfdesktop` / `Thunar` checks when `wallpaper-watcher` drives `swaybg`.
+     - Accepts system `cargo` (`command -v cargo`, Void's `rust`/`cargo` packages) in addition to `~/.cargo/bin/cargo`
+       for `steamos-manager` rebuild readiness.
 
 ## Check (Verified Live 2026-12-30)
 

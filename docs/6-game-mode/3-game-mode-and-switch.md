@@ -99,3 +99,10 @@ sudo xbps-install inotify-tools MangoHud-mangoapp
   - *Cause:* Desktop Steam ran `steam_client_publicbeta_linuxarm64` without `-steamdeck`; launching with `-steamdeck`
     switches to the Steam Deck ARM64 manifest (extraction takes several minutes on microSD).
   - *Tip:* Add `-steamdeck` to the desktop `steam.desktop` launcher so both modes share the same manifest.
+- **Steam Night Mode only appears while the Steam menu overlay is open:**
+  - *Cause:* Qualcomm SM8550's `msm` KMS driver does not expose a Fixed Matrix color pipeline for hardware scanout
+    (`gamescope` logs `Scanout color management: none`). When a single layer is on screen, `gamescope` uses direct
+    scanout (bypassing Vulkan color shaders), so Night Mode only renders when an overlay forces Vulkan compositing.
+  - *Workaround:* Keep direct scanout enabled for lowest latency/power and disable **Steam → Settings → Display →
+    Night Mode → Schedule** (or add `--force-composition` to `steam-game-mode` if global Night Mode / color LUTs are
+    preferred over direct scanout).

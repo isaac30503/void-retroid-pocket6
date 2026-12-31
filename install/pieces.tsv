@@ -19,7 +19,7 @@
 #             grep:<file>:<regex> or xbps-local:<package>. "-" only for a manual setting nothing on disk proves
 #   undo      how it is undone (--remove, rm, via, a command, or "base system: not undone")
 id	machines	stage	how	installer	doc	sources	installs	undo
-repo-tools	R	-	tool	-	docs/README.md	lib/ install/pieces.tsv install/pieces.py install/verify.sh	-	tool: not installed
+repo-tools	R	-	tool	-	docs/README.md	lib/ install/install.sh install/pieces.tsv install/pieces.py install/verify.sh	-	tool: not installed
 audit-void-arm	R	-	tool	-	docs/README.md	common/agent/audit-void-arm.sh	-	tool: not installed
 ufs-migration	R	-	tool	-	docs/1-platform/3-ufs-migration.md	rp6/ufs/	-	tool: not installed
 base-microsd	R	1	manual	-	docs/2-base-system/1-microsd-bringup.md	rp6/boot/rc.local	/etc/rc.local grep:/etc/rc.local:uic_cmd_timeout /boot/efi	base system: not undone

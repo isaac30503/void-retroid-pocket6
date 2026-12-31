@@ -1,0 +1,9 @@
+#!/bin/sh
+# Replay sound uevents if card0 arrived during Void stage-1 -> stage-2 udevd handoff.
+[ -e /dev/snd/controlC0 ] || exit 0
+if ! udevadm info -q property -p /devices/platform/sound/sound/card0 2>/dev/null | grep -qx "SOUND_INITIALIZED=1"; then
+    udevadm trigger --subsystem-match=sound --action=add 2>/dev/null || true
+    udevadm trigger --subsystem-match=sound --action=change 2>/dev/null || true
+    udevadm settle --timeout=3 2>/dev/null || true
+fi
+exit 0

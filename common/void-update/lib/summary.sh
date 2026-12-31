@@ -237,7 +237,7 @@ vu_summary() {
         latest_norm=$(sed -E 's/(\.0)+$//' <<< "$latest")
         if [ -n "$armada_norm" ] && [ "$armada_norm" != "$latest_norm" ] \
             && { xbps-uhelper cmpver "k-${armada_norm}_1" "k-${latest_norm}_1"; [ $? -eq 1 ]; }; then
-            lines+=("NOTE|kernel|$(t "%s → %s (Armada)" "$latest" "$armada_kver")|$(t "custom SM8550 kernel %s; Armada upstream is at %s (github.com/armada-os/armada/tree/main/packages/kernel). Updating is optional and manual: never install Void's stock linux, and always keep %s as a fallback entry in OpenABL" "$latest" "$armada_kver" "$latest")")
+            lines+=("NOTE|kernel|$(t "%s → %s (Armada)" "$latest" "$armada_kver")|$(t "custom SM8550 kernel %s; Armada upstream is at %s (rp6/boot/update-kernel-armada.sh). Updating is optional and manual: never install Void's stock linux, and always keep %s as a fallback entry in OpenABL" "$latest" "$armada_kver" "$latest")")
         elif [ -n "$armada_kver" ]; then
             lines+=("OK|kernel|$(t "%s (Armada)" "$latest")|$(t "custom Device Tree kernel %s (matches Armada upstream %s; Void's stock linux does not boot this device)" "$latest" "$armada_kver")")
         else

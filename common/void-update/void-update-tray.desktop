@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=void-update (tray)
+Comment=Update notifier for Void Linux
+Exec=void-update --tray
+Icon=void-update
+X-GNOME-Autostart-enabled=true

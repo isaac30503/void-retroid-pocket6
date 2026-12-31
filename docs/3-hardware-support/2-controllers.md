@@ -57,8 +57,10 @@ sudo xbps-install libiio acl-progs steam-udev-rules
     `19px`, `.osk-sub` `13px`).
   - Clear `Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE` across keys in `_on_touch_release()` so tapped keys do
     not remain stuck in `:hover` highlight under Wayland touch.
-- Install `~/.config/autostart/legion-desktop-controller.desktop` pointing `Exec=` to
-  `/home/isaac/.local/bin/legion-desktop-controller`.
+- Launch directly from `~/.config/xfce4/mango/config.conf` via
+  `exec_once=GDK_BACKEND=wayland exec "$HOME/.local/bin/legion-desktop-controller"` (and set `Hidden=true` in
+  `~/.config/autostart/legion-desktop-controller.desktop`) so controller input is active immediately at session
+  start instead of waiting ~8 s behind `xfce4-session`'s `FailsafeWayland` autostart sequence.
 
 ### 4. Physical stick and trigger calibration (`rsinput`, 10%–70% thumbgrips)
 

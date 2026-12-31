@@ -13,19 +13,11 @@ exec >>"$HOME/.local/state/steam-game-mode.log" 2>&1
 date '+== %F %T: entering Game Mode'
 export XDG_CURRENT_DESKTOP=gamescope XDG_SESSION_DESKTOP=gamescope
 
-# Audio: en Xfce arrancan vía /etc/xdg/autostart/; aquí los lanzamos si no corren.
-pw=; wp=; pwp=
+# Audio: /etc/pipewire/pipewire.conf.d/ lanza wireplumber y pipewire-pulse desde pipewire.
+pw=
 if command -v pipewire >/dev/null && ! pgrep -u "$(id -u)" -x pipewire >/dev/null; then
     pipewire & pw=$!
     echo "== audio: pipewire started (pid $pw)"
-fi
-if command -v wireplumber >/dev/null && ! pgrep -u "$(id -u)" -x wireplumber >/dev/null; then
-    wireplumber & wp=$!
-    echo "== audio: wireplumber started (pid $wp)"
-fi
-if command -v pipewire-pulse >/dev/null && ! pgrep -u "$(id -u)" -x pipewire-pulse >/dev/null; then
-    pipewire-pulse & pwp=$!
-    echo "== audio: pipewire-pulse started (pid $pwp)"
 fi
 
 sm=
@@ -132,8 +124,6 @@ exec 3<&-; rm -f "$FIFO"
 [ -n "${GAMESCOPE_LIMITER_FILE:-}" ] && rm -f "$GAMESCOPE_LIMITER_FILE"
 
 echo "== $(date '+%F %T'): end of gamescope; to Xfce"
-[ -n "$pwp" ] && kill "$pwp" 2>/dev/null || true
-[ -n "$wp" ] && kill "$wp" 2>/dev/null || true
 [ -n "$pw" ] && { pkill -P "$pw" 2>/dev/null || true; kill "$pw" 2>/dev/null || true; }
 [ -n "$sm" ] && kill "$sm" 2>/dev/null || true
 [ -n "$pb" ] && kill "$pb" 2>/dev/null || true

@@ -91,3 +91,10 @@ sudo xbps-install -S curl xz unzip xdg-utils gtk+ libibus lsof
   - *Symptom:* Process stays alive after DXVK swapchain creation while `PROTON_LOG=1` shows `ntsync: up and running.` followed by a critical-section deadlock after an SEH unwind (`RtlVirtualUnwind2` → `err:sync:RtlpWaitForCriticalSection ... wait timed out ... blocked by ..., retrying (60 sec)` — same ARM64 Wine signature tracked in `armada-os/armada#878`).
   - *Cause:* Kernel `7.4.0` exposes `/dev/ntsync`, which `Proton Experimental (ARM64)` selects automatically; in affected 32-bit WoW64/FEX titles this triggers a deadlock.
   - *Fix:* Add `PROTON_NO_NTSYNC=1 %command%` to the game's Steam Launch Options so Proton falls back to `fsync` per-game without disabling `/dev/ntsync` system-wide.
+- **Editing `~/.local/share/Steam/userdata/<id>/config/localconfig.vdf` safely while in Game Mode (e.g. over SSH):**
+  - *Cause:* Sending `steam -shutdown` or `SIGTERM` while LightDM is in Game Mode causes `steam-game-mode` to respawn Steam immediately, racing with the edit and overwriting `localconfig.vdf` on shutdown/startup.
+  - *Fix:* Switch LightDM out of Game Mode first so Steam is not respawned, wait for `steamrtarm64/steam` to exit (`pidwait`), replace `localconfig.vdf` atomically (`.tmp` + `mv`), and switch back:
+    1. `sudo -n /usr/local/bin/switch-mode-root desktop`
+    2. Wait until `pgrep -u "$(id -u)" -f 'steamrtarm64/steam '` returns empty (using `pidwait` on the old PID).
+    3. Write `localconfig.vdf.tmp` and `mv localconfig.vdf.tmp localconfig.vdf`.
+    4. `sudo -n /usr/local/bin/switch-mode-root game`

@@ -179,9 +179,26 @@ EOF
     check "sc: system-sleep pre runs collected unit" "ok" "$(cat "$S/sleep-ran" 2>/dev/null)"
 }
 
+# ---- fetch-assets.sh: --check detects present/matching, missing, and mismatched sha256 ---------------------
+test_fetch_assets() {
+    local W=$TMP/assets sum
+    mkdir -p "$W/install" "$W/lib" "$W/rp6"
+    cp "$REPO/lib/common.sh" "$W/lib/common.sh"
+    cp "$REPO/install/fetch-assets.sh" "$W/install/fetch-assets.sh"
+    printf 'dummy binary payload\n' > "$W/rp6/sample.bin"
+    sum=$(sha256sum "$W/rp6/sample.bin" | cut -d' ' -f1)
+    printf '# release: assets-test\nsample.bin\t%s\trp6/sample.bin\n' "$sum" > "$W/install/assets.tsv"
+    bash "$W/install/fetch-assets.sh" --check >/dev/null 2>&1; check "fetch-assets: matching sha256 passes" 0 $?
+    printf 'tampered\n' > "$W/rp6/sample.bin"
+    bash "$W/install/fetch-assets.sh" --check >/dev/null 2>&1; check "fetch-assets: wrong sha256 fails" 1 $?
+    rm -f "$W/rp6/sample.bin"
+    bash "$W/install/fetch-assets.sh" --check >/dev/null 2>&1; check "fetch-assets: missing file fails" 1 $?
+}
+
 test_pieces
 test_void_update
 read -r p f < "$TMP/vu-result"; pass=$((pass + p)); failed=$((failed + f))
 test_systemd_compat
+test_fetch_assets
 printf '%s passed, %s failed\n' "$pass" "$failed"
 [ "$failed" = 0 ]

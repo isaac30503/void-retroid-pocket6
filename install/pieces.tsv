@@ -19,7 +19,7 @@
 #             grep:<file>:<regex> or xbps-local:<package>. "-" only for a manual setting nothing on disk proves
 #   undo      how it is undone (--remove, rm, via, a command, or "base system: not undone")
 id	machines	stage	how	installer	doc	sources	installs	undo
-repo-tools	R	-	tool	-	docs/README.md	lib/ install/install.sh install/pieces.tsv install/pieces.py install/verify.sh	-	tool: not installed
+repo-tools	R	-	tool	-	docs/README.md	lib/ install/install.sh install/pieces.tsv install/pieces.py install/verify.sh install/fetch-assets.sh install/assets.tsv	-	tool: not installed
 audit-void-arm	R	-	tool	-	docs/README.md	common/agent/audit-void-arm.sh	-	tool: not installed
 ufs-migration	R	-	tool	-	docs/1-platform/3-ufs-migration.md	rp6/ufs/	-	tool: not installed
 kernel-armada	R	-	tool	-	docs/1-platform/4-kernel-armada.md	rp6/boot/update-kernel-armada.sh	-	boot void-rp6-fallback.conf in OpenABL

@@ -9,7 +9,9 @@ need_root
 
 MAN=/usr/local/share/steamos-manager-void/manifest
 SV=/etc/sv/steamos-manager
-TAR="${1:-/tmp/steamos-manager-v26.4.1-rp6-arm64.tar.gz}"
+DEFAULT_TAR="$R/rp6/steamos-manager/steamos-manager-v26.4.1-rp6-arm64.tar.gz"
+[ -f "$DEFAULT_TAR" ] || DEFAULT_TAR="/tmp/steamos-manager-v26.4.1-rp6-arm64.tar.gz"
+TAR="${1:-$DEFAULT_TAR}"
 
 reload_dbus() {
     dbus-send --system --type=method_call --dest=org.freedesktop.DBus / org.freedesktop.DBus.ReloadConfig

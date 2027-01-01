@@ -1,0 +1,9 @@
+# Binaries of this repository's GitHub Release (never committed to git).
+# install/fetch-assets.sh downloads them and verifies their sha256sum.
+#
+# Only redistributable compiled binaries (e.g. patched aarch64 steamos-manager tarball,
+# locally built xbps packages, or open-source binaries with their license in THIRD_PARTY.md)
+# belong here. NEVER add proprietary Qualcomm/RP6 firmware blobs.
+#
+# release: assets-2026-12-31
+# asset	sha256	destination

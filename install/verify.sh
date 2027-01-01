@@ -17,6 +17,11 @@ while IFS= read -r f; do
     [ -f "$f" ] || continue
     case "$f" in
         *.py) python3 -m py_compile "$f" 2>/dev/null || fail "$f" ;;
+        *.fish)
+            if command -v fish >/dev/null 2>&1; then
+                fish -n "$f" 2>/dev/null || fail "$f"
+            fi
+            ;;
         *)
             head1=$(head -c 64 "$f" | tr -d '\0')
             case "$head1" in

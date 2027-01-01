@@ -11,6 +11,18 @@ under **that project's license**.
 |---|---|---|
 | `rp6/steamos-manager/0001-rp6-device-tree-and-battery.patch` | `steamos-manager` (Collabora, Valve, Igalia) | `MIT` — [`MIT.txt`](LICENSES/MIT.txt) |
 
+## Binaries of the GitHub Release
+
+`install/fetch-assets.sh` downloads these prebuilt `aarch64` archives from GitHub Releases and verifies their
+`sha256` against [`install/assets.tsv`](install/assets.tsv). None of them contain proprietary Qualcomm/RP6 firmware
+blobs.
+
+| Binary (Release asset) | What | Authors | License | Source |
+|---|---|---|---|---|
+| `steamos-manager-v26.4.1-rp6-arm64.tar.gz` | Native `aarch64` `steamos-manager` `v26.4.1` + RP6 Device Tree patch & `retroid-pocket-6.toml` | Collabora Ltd., Valve Software, Igalia S.L. | `MIT` — [`MIT.txt`](LICENSES/MIT.txt) | `gitlab.steamos.cloud/holo/steamos-manager` (`v26.4.1`) + `rp6/steamos-manager/0001-rp6-device-tree-and-battery.patch` + `build-steamos-manager.sh` |
+| `fex-emu-2612-rp6-arm64.tar.gz` | Native `aarch64` `FEX-2612` (`FEX*`, `libFEXCore.so`, 64-bit & 32-bit `HostThunks` built against `mesa-vulkan-freedreno-26.2.8_2`, `Config.json`, `ThunksDB.json`) | FEX-Emu contributors | `MIT` — [`MIT.txt`](LICENSES/MIT.txt) | `github.com/FEX-Emu/FEX` (`FEX-2612`) |
+| `xfce-quick-settings-rp6-arm64.tar.gz` | Native `aarch64` `libquicksettings.so` + `quick-settings.desktop` Xfce panel plugin | This repository / `void-legion-go2` | `MIT` — [`MIT.txt`](LICENSES/MIT.txt) | `void-legion-go2` (`common/xfce-wayland/quick-settings/`) |
+
 ## External components referenced, installed, or built by this recipe
 
 None of the upstream binaries or proprietary blobs below are committed to git. Redistributable binaries compiled

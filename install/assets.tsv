@@ -1,9 +1,11 @@
 # Binaries of this repository's GitHub Release (never committed to git).
 # install/fetch-assets.sh downloads them and verifies their sha256sum.
 #
-# Only redistributable compiled binaries (e.g. patched aarch64 steamos-manager tarball,
-# locally built xbps packages, or open-source binaries with their license in THIRD_PARTY.md)
+# Only redistributable compiled binaries (MIT / open-source, credited in THIRD_PARTY.md)
 # belong here. NEVER add proprietary Qualcomm/RP6 firmware blobs.
 #
 # release: assets-2026-12-31
 # asset	sha256	destination
+steamos-manager-v26.4.1-rp6-arm64.tar.gz	50c259ce99e298a02873213f46bd90d2d1620bf7bd14261c332e474ce34b49e7	rp6/steamos-manager/steamos-manager-v26.4.1-rp6-arm64.tar.gz
+fex-emu-2612-rp6-arm64.tar.gz	9f4e3e1b53e0d0169ba3ff18861f0ad0370aa83d4226673eaf28591fda50bd28	rp6/fex/fex-emu-2612-rp6-arm64.tar.gz
+xfce-quick-settings-rp6-arm64.tar.gz	b809e3a53213018129abbdc9491270f51e77cc86c6bb2876dd2550c0c1ee88c2	rp6/desktop/xfce-quick-settings-rp6-arm64.tar.gz

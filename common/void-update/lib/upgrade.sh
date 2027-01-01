@@ -91,6 +91,7 @@ vu_steps() {
         flatpak update -y && : > "$VU_STATE/flatpak"
     fi
     vu_proton_update || true
+    vu_armada_proton_update || true
     cat "$VU_STATE/packages" "$VU_STATE/flatpak" "$VU_STATE/proton" > "$VU_STATE/all"
 
     # Orphans except the kernels (linuxX.Y), which stay as backup

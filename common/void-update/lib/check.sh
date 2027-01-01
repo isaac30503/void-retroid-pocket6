@@ -48,6 +48,7 @@ vu_check() {
     fi
     mv -f "$VU_STATE/flatpak.new" "$VU_STATE/flatpak"
     vu_proton_check
+    vu_armada_proton_check
     cat "$VU_STATE/packages" "$VU_STATE/flatpak" "$VU_STATE/proton" > "$VU_STATE/all"
     date +%s > "$VU_STATE/last-check"
     local n; n=$(vu_count "$VU_STATE/all")

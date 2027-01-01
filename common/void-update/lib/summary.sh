@@ -390,6 +390,16 @@ vu_summary() {
             lines+=("OK|Proton|$(t "%s" "$p_cur")|$(t "Proton-CachyOS SLR (%s) up to date" "$p_cur")")
         fi
     fi
+    if [ -r "${VU_ARMADA_PROTON_VER:-}" ]; then
+        local ap_cur ap_new
+        ap_cur=$(tr -d '[:space:]' < "$VU_ARMADA_PROTON_VER")
+        ap_new=$(vu_armada_proton_latest_tag 2>/dev/null || true)
+        if [ -n "$ap_new" ] && [ "$ap_new" != "$ap_cur" ]; then
+            lines+=("NOTE|Armada Proton|$(t "%s → %s" "$ap_cur" "$ap_new")|$(t "Armada Proton (%s): update available (%s); run void-update --install-armada-proton" "$ap_cur" "$ap_new")")
+        else
+            lines+=("OK|Armada Proton|$(t "%s" "$ap_cur")|$(t "Armada Proton (%s) up to date" "$ap_cur")")
+        fi
+    fi
     if [ -x ~/homebrew/services/PluginLoader ]; then
         local dk_bad=()
         missing=$(vu_missing ~/homebrew/services/PluginLoader | tr '\n' ' ' | sed 's/ $//')

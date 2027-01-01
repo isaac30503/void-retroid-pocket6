@@ -17,6 +17,9 @@ root required).
 3. **ARM64 / RP6 adaptations (`common/void-update/lib/`):**
    - `proton-cachyos.sh`: `vu_proton_arch()` returns `arm64` when `uname -m` is `aarch64` so Proton-CachyOS tracking
      never pulls an `x86_64` archive.
+   - `armada-proton.sh`: tracks and updates `armada-os/armada-proton` (`armada-proton.tar.gz` + `.sha256`) on
+     `aarch64` into `~/.local/share/Steam/compatibilitytools.d/armada-proton` with fixed key `"armada-proton"` and
+     `"display_name"` `"Armada Proton"` (`void-update --install-armada-proton`).
    - `summary.sh`:
      - On Device Tree ARM64 without Void's stock `linux` package, tracks Armada's upstream SM8550 kernel version
        (`armada-os/armada` `packages/kernel/BASE.env`, read-only) instead of Void's `6.18` `linux` metapackage:
@@ -31,8 +34,9 @@ root required).
          RootFS mount, `FEX-x86_64` in `binfmt_misc` (and absence of global `box64`), plus upstream `FEX-YYMM` tags.
        - **`InputPlumber`**: `ldd`, live `CompositeDevice0` `keyboard` target (Volume Up on `gpio-keys`), and upstream
          `ShadowBlip/InputPlumber` release tags.
-       - **`steam-arm64` & `Proton`**: `/usr/bin/steam` wrapper, `~/.steam/{steam,sdkarm64}` symlinks, host deps
-         (`gtk+`, `libibus`, `lsof`), and `Proton-CachyOS (SLR)` version vs GitHub `releases/latest`.
+       - **`steam-arm64`, `Proton` & `Armada Proton`**: `/usr/bin/steam` wrapper, `~/.steam/{steam,sdkarm64}`
+         symlinks, host deps (`gtk+`, `libibus`, `lsof`), `Proton-CachyOS (SLR)`, and `Armada Proton` versions vs
+         GitHub `releases/latest`.
        - **`lsfg-vk`**: `ldd` + Vulkan implicit layer JSON + upstream `decky-lsfg-vk` release tags (reads
          `~/.local/lib/liblsfg-vk.version`); stays `OK` (`v1, Panel`) while Panel de Control's `lsfg_shared.py`
          still requires v1 `lib/liblsfg-vk.so` on ARM64, and automatically flips to `NOTE` once Panel de Control

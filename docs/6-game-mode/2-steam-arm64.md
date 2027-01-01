@@ -37,7 +37,16 @@ sudo xbps-install -S curl xz unzip xdg-utils gtk+ libibus lsof
      `"Proton-CachyOS (SLR)"`, and record `cachyos-11.0-20261204-slr` in `.version` so `void-update` can track and
      update releases without breaking per-game Proton selections in Steam.
 
-3. **System wrapper (`/usr/bin/steam`) and desktop entry (`/usr/share/applications/steam.desktop`):**
+3. **`armada-proton` (`v11.0-20261203-8`, ARM64 FEX-patched):**
+   - Install or update with `void-update --install-armada-proton` (downloads `armada-proton.tar.gz` and `.sha256`
+     from `https://github.com/armada-os/armada-proton/releases/latest`, verifies `sha256sum -c`, extracts into the
+     fixed directory `~/.local/share/Steam/compatibilitytools.d/armada-proton`, rewrites `compatibilitytool.vdf`
+     with fixed key `"armada-proton"` and `"display_name"` `"Armada Proton"`, and records the tag in `.version`).
+   - Bundles Armada's 26 FEX patches (self-modifying code, write-protected code pages, x64 debug registers,
+     `StrictInProcessSplitLocks=1`) for games with heavy anti-tamper / SMC that exit before the title screen under
+     stock ARM64EC Proton.
+
+4. **System wrapper (`/usr/bin/steam`) and desktop entry (`/usr/share/applications/steam.desktop`):**
    - Runs `steamrtarm64/steam` **natively on the Void `aarch64` host** (not nested inside `pressure-vessel`, so
      `/usr/bin/python3`, `/usr/bin/FEX`, `xdg-utils`, and per-game `SteamLinuxRuntime` containers work directly).
    - Prepends `~/.local/share/Steam/steamrtarm64/pv-runtime/steam-runtime-steamrt/bin` to `PATH` (for
@@ -57,8 +66,11 @@ sudo xbps-install -S curl xz unzip xdg-utils gtk+ libibus lsof
   - `SteamAPI_Init`: loaded `linux64/steamclient.so` OK, stats and achievements received.
   - Rendering: `Direct Rendering`, `OpenGL 4.6 (Compatibility Profile) Mesa 26.2.0`, `vendor: freedreno`.
   - Audio: `Audio_Init()` succeeded.
-- **Compatibility tool:** `~/.local/share/Steam/compatibilitytools.d/proton-cachyos-slr` (`"display_name"`
-  `"Proton-CachyOS (SLR)"`, `.version`: `cachyos-11.0-20261204-slr`, `sha512sum: OK`).
+- **Compatibility tools:**
+  - `~/.local/share/Steam/compatibilitytools.d/proton-cachyos-slr` (`"display_name"` `"Proton-CachyOS (SLR)"`,
+    `.version`: `cachyos-11.0-20261204-slr`, `sha512sum: OK`).
+  - `~/.local/share/Steam/compatibilitytools.d/armada-proton` (`"display_name"` `"Armada Proton"`,
+    `.version`: `v11.0-20261203-8`, `sha256sum: OK`, verified 2027-01-01).
 
 ## Troubleshooting
 

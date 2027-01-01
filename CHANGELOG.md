@@ -2,6 +2,15 @@
 
 Notable milestones verified on the Retroid Pocket 6 (Qualcomm SM8550, Void Linux `aarch64`, glibc, `runit`).
 
+## 2027-01-01 — Armada Proton tracking in `void-update`
+
+- **`void-update` & Game Mode:**
+  - Added `common/void-update/lib/armada-proton.sh` (`void-update --install-armada-proton`, automatic `--check` /
+    upgrade / `--summary` tracking, and unit tests in `tests/run.sh`) mirroring `proton-cachyos-slr` with a fixed
+    `~/.local/share/Steam/compatibilitytools.d/armada-proton` layout (`"display_name"` `"Armada Proton"`).
+  - Updated `install/pieces.tsv`, `docs/6-game-mode/2-steam-arm64.md`, `docs/8-maintenance/1-void-update.md`, and
+    `THIRD_PARTY.md`.
+
 ## 2026-12-31 — Audio parity, Firefox Zink, CI & repository polish
 
 - **CI, automated tests, and documentation parity:**

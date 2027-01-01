@@ -57,6 +57,8 @@ CONF
     . "$L/list.sh"
     # shellcheck source=/dev/null
     . "$L/proton-cachyos.sh"
+    # shellcheck source=/dev/null
+    . "$L/armada-proton.sh"
     check "config: number with spaces and comment" 30 "$check_timeout"
     check "config: quoted boolean" false "$news"
     check "config: invalid value ignored" light "$tray_icon_style"
@@ -82,6 +84,15 @@ newpkg (new) -> 0.1_1" "$(cat "$VU_STATE/packages")"
     check "versions: new package" "newpkg (new) -> 0.1_1" "$(echo 'newpkg (new) -> 0.1_1' | vu_color_versions)"
     uname() { echo aarch64; }
     check "proton-cachyos: aarch64 maps to arm64" "arm64" "$(vu_proton_arch)"
+    mkdir -p "$TMP/ap"
+    echo "v11.0-20261203-7" > "$TMP/ap/.version"
+    VU_ARMADA_PROTON_VER="$TMP/ap/.version"
+    vu_armada_proton_latest_tag() { echo "v11.0-20261203-8"; }
+    : > "$VU_STATE/proton"
+    vu_armada_proton_check
+    check "armada-proton: outdated appended to proton state" "armada-proton v11.0-20261203-7 -> v11.0-20261203-8" "$(cat "$VU_STATE/proton")"
+    vu_armada_proton_clear_state
+    check "armada-proton: clear_state removes entry" "" "$(cat "$VU_STATE/proton")"
     echo "$pass $failed" > "$TMP/vu-result"
 )
 

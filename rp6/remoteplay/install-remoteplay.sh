@@ -1,6 +1,6 @@
 #!/bin/sh
 # install-remoteplay.sh — SteamOS parity & low-latency Remote Play for Retroid Pocket 6 (SM8550):
-#   - earlyoom (official Void aarch64 package + runit service)
+#   - earlyoom + zramen (official Void aarch64 packages + runit services; lz4 50% compressed RAM swap)
 #   - /etc/udev/rules.d/99-qcom-iris-video.rules (/dev/video-enc0, /dev/video-dec0)
 #   - /etc/NetworkManager/conf.d/99-zzz-remoteplay-wifi.conf (wifi.powersave = 2)
 #   - /etc/NetworkManager/dispatcher.d/99-remoteplay-lowlatency (power_save off + 6/5 GHz band ladder)
@@ -32,7 +32,7 @@ if is_remove "${1:-}"; then
     udevadm control --reload-rules >/dev/null 2>&1 || true
     nmcli general reload >/dev/null 2>&1 || true
     sysctl --system >/dev/null 2>&1 || true
-    t "removed Remote Play & parity configs (earlyoom service left untouched; remove with rm /var/service/earlyoom)"
+    t "removed Remote Play & parity configs (earlyoom/zramen services left untouched; remove with rm /var/service/earlyoom /var/service/zramen)"
     exit 0
 fi
 
@@ -40,6 +40,16 @@ if ! xbps-query earlyoom >/dev/null 2>&1; then
     xbps-install -S earlyoom
 fi
 ln -sfn /etc/sv/earlyoom /var/service/earlyoom
+
+if ! xbps-query zramen >/dev/null 2>&1; then
+    xbps-install -S zramen
+fi
+cat > /etc/sv/zramen/conf.tmp <<'EOF'
+export ZRAM_COMP_ALGORITHM=lz4
+export ZRAM_SIZE=50
+EOF
+mv /etc/sv/zramen/conf.tmp /etc/sv/zramen/conf
+ln -sfn /etc/sv/zramen /var/service/zramen
 
 mkdir -p "${NM_CONF%/*}" "${DISP%/*}" "${SYSCTL%/*}" "${UDEV_VIDEO%/*}"
 
@@ -83,4 +93,4 @@ if [ -f "$STEAM_DESK" ]; then
     mv "$STEAM_DESK.tmp" "$STEAM_DESK"
 fi
 
-t "installed Remote Play & SteamOS parity (V4L2, Wi-Fi powersave=2, sysctl, earlyoom, steam.desktop)"
+t "installed Remote Play & SteamOS parity (V4L2, Wi-Fi powersave=2, sysctl, earlyoom, zramen, steam.desktop)"

@@ -10,6 +10,10 @@ Notable milestones verified on the Retroid Pocket 6 (Qualcomm SM8550, Void Linux
     `~/.local/share/Steam/compatibilitytools.d/armada-proton` layout (`"display_name"` `"Armada Proton"`).
   - Updated `install/pieces.tsv`, `docs/6-game-mode/2-steam-arm64.md`, `docs/8-maintenance/1-void-update.md`, and
     `THIRD_PARTY.md`.
+- **Memory & SteamOS parity:**
+  - Added `zramen` (`lz4`, `50 %` = `5.6 GiB` compressed RAM swap, `/etc/sv/zramen/conf`) to
+    `rp6/remoteplay/install-remoteplay.sh` (`remoteplay-parity`) alongside `earlyoom` so heavy games + launchers do
+    not get killed prematurely under `Swap: 0 B`.
 
 ## 2026-12-31 — Audio parity, Firefox Zink, CI & repository polish
 

@@ -5,6 +5,15 @@ Verified live on `retroid-void` (Void Linux `aarch64`, kernel `7.2.6`, Retroid P
 ## 1. SteamOS Parity & Low-Latency Remote Play (ARM64)
 
 - **`earlyoom` (`earlyoom-1.9.0_1`):** installed from official Void `aarch64` repos and linked at `/var/service/earlyoom`.
+- **`zramen` (`zramen-1.0.1_1`, compressed RAM swap):** installed from official Void `aarch64` repos and linked at
+  `/var/service/zramen` with `/etc/sv/zramen/conf`:
+  ```sh
+  export ZRAM_COMP_ALGORITHM=lz4
+  export ZRAM_SIZE=50
+  ```
+  Provides `5.6 GiB` of low-latency `lz4` zram swap (`PRIO 32767`, zero disk writes, `0 B` used when idle) on the
+  12 GB RP6 so `earlyoom` does not prematurely kill games launched with Steam's `--oom-score-adjust 900` during
+  high RAM + shared Turnip/Vulkan spikes (verified 2027-01-01 with *Rayman Origins Enhanced Edition* + Ubisoft Connect).
 - **Qualcomm Iris V4L2 hardware encoder/decoder aliases (`/etc/udev/rules.d/99-qcom-iris-video.rules`):**
   ```udev
   SUBSYSTEM=="video4linux", ATTR{name}=="qcom-iris-encoder", SYMLINK+="video-enc0"

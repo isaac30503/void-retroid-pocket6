@@ -2,6 +2,19 @@
 
 Notable milestones verified on the Retroid Pocket 6 (Qualcomm SM8550, Void Linux `aarch64`, glibc, `runit`).
 
+## 2027-01-02 — Quick Settings touch OSK layering, Wi-Fi band ladder & `network` group
+
+- **Desktop (`xfce-quick-settings` & `legion-desktop-controller`):**
+  - Moved `legion-osk` (`rp6/controllers/legion-desktop-controller`) to `GtkLayerShell.Layer.OVERLAY` and
+    `xfce-quick-settings` (`rp6/desktop/xfce-quick-settings`) to `GtkLayerShell.Layer.TOP` so touchscreen taps on the
+    virtual keyboard no longer hit the Quick Settings backdrop and close the menu.
+  - Improved `_connect_wifi()` in `xfce-quick-settings`: inline `Gtk.Spinner` (`Conectando a <ssid>…`) with
+    re-entrancy guard (`_wifi_connecting`), band-ladder profile resolution (`<ssid> (6 GHz)` → `<ssid> (5 GHz)` →
+    `<ssid>` via `nmcli --wait 30 con up` when the base profile exists), `timeout_ms=35000` with human-readable
+    timeout errors, and full unwrapped `nmcli` error messages on failure.
+  - Documented adding the user to the `network` group (`sudo usermod -aG network "$USER"`) in
+    `docs/5-desktop/2-look-and-feel.md` so `NetworkManager` polkit allows adding new Wi-Fi networks.
+
 ## 2027-01-01 — Armada Proton tracking in `void-update`
 
 - **`void-update` & Game Mode:**

@@ -150,3 +150,16 @@ monitor_rule=name:DSI-1,x:1920,y:0,rr:1
   - *Fix:* Update `_apply_bl()` in `~/.local/bin/xfce-quick-settings` to call `busctl` → `org.freedesktop.login1`
     `SetBrightness` directly on the detected backlight device (`ae94000.dsi.0`, matching `~/.local/bin/brightness` and
     Game Mode). Must run inside the `seat0` graphical session cgroup (verified live: `2135 / 4095`).
+- **Touchscreen input on virtual keyboard closed `xfce-quick-settings` (resolved 2027-01-02):**
+  - *Cause:* `xfce-quick-settings` opened on `GtkLayerShell.Layer.OVERLAY` with a full-screen transparent backdrop
+    (`qs-backdrop`) that closes on `button-press-event`, while `legion-desktop-controller` opened `legion-osk` on
+    `GtkLayerShell.Layer.TOP` underneath it; touch events over the OSK hit the backdrop first.
+  - *Fix:* Move `legion-osk` to `GtkLayerShell.Layer.OVERLAY` and `xfce-quick-settings` to `GtkLayerShell.Layer.TOP`,
+    and in `_connect_wifi()` show an inline `Gtk.Spinner` (`Conectando a <ssid>…`) with a re-entrancy guard
+    (`_wifi_connecting`), band-ladder profile resolution (`<ssid> (6 GHz)` → `<ssid> (5 GHz)` → `<ssid>` via
+    `nmcli --wait 30 con up` when the base profile exists), `timeout_ms=35000`, and full `nmcli` error reporting.
+- **`nmcli` failed with `Not authorized` when adding a Wi-Fi network from `xfce-quick-settings` (resolved 2027-01-02):**
+  - *Cause:* Void's `NetworkManager` polkit rule (`/usr/share/polkit-1/rules.d/50-org.freedesktop.NetworkManager.rules`)
+    grants system Wi-Fi modification permissions to members of the `network` group; the user was not in `network`.
+  - *Fix:* `sudo usermod -aG network "$USER"` and log out/in (verify `nmcli general permissions` shows `yes` for
+    `enable-disable-wifi`, `network-control`, and `settings.modify.system`).

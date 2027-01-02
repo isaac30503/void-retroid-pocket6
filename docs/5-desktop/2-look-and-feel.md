@@ -92,7 +92,8 @@ monitor_rule=name:DSI-1,width:1080,height:1920,refresh:60,rr:1,scale:1.25
 
 - External `DP-1` sits on the left (`0,0`, primary, `scale:1`); internal `DSI-1` is rotated 90° and scaled to `1.25×`
   (`1536×864` logical; `xfce-quick-settings` keeps `ui_scale = 1.0` at `>= 1440×820` so the popup scales at `1.25×`
-  too).
+  too). Also set `xfconf-query -c displays -p /Default/DSI-1/Scale -t double -s 1.25` so `xfsettingsd` does not reset
+  `DSI-1` back to `1.0` at login.
 - `~/.local/bin/wallpaper-watcher` detects `DSI-` as an internal panel, automatically moves `panel-1`, `panel-2`,
   and `panel-3` onto `DP-1` when docked (and back to `DSI-1` when undocked), and renders wallpapers on all active
   outputs via `swaybg` (`swaybg-1.2.2_1`, official Void `aarch64`):

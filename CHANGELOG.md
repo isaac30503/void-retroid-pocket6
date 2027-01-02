@@ -14,6 +14,9 @@ Notable milestones verified on the Retroid Pocket 6 (Qualcomm SM8550, Void Linux
     timeout errors, and full unwrapped `nmcli` error messages on failure.
   - Documented adding the user to the `network` group (`sudo usermod -aG network "$USER"`) in
     `docs/5-desktop/2-look-and-feel.md` so `NetworkManager` polkit allows adding new Wi-Fi networks.
+  - Added `rp6/desktop/volume` (`~/.local/bin/volume`, bound to `XF86Audio*` in `mango/config.conf` and matched in
+    `mango-keys`) for event-driven hardware volume notifications in `xfce4-notifyd` updating a single bubble in-place
+    (`notify-send -p`/`-r` + `int:value` bar).
 
 ## 2027-01-01 — Armada Proton tracking in `void-update`
 

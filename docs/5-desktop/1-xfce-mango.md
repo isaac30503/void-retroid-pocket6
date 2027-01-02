@@ -93,6 +93,7 @@ Parity with `void-legion-go2` (`docs/5-desktop/5-mango.md`). Workspace and resiz
 | `Super+L` · `Super+Alt+L` | Switch workspace layout (`dwindle` ↔ `scroller`) |
 | `Ctrl+Alt+Tab` · `Super+Shift+Ctrl+←/→` | Focus other monitor / move window across monitors |
 | `Super+Alt+S` · `Super+S` | Send to / pick from scratchpad (`mango-scratchpad`) |
+| `XF86Audio*` (volume / mute / mic) | `~/.local/bin/volume` (`wpctl` + in-place `xfce4-notifyd` progress bar via `-p`/`-r`) |
 | `Super+left drag` · `Super+right drag` · `Super+Alt+wheel` | Move / resize / cycle group tab |
 
 ### Programs & system

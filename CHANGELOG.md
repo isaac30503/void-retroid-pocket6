@@ -17,6 +17,9 @@ Notable milestones verified on the Retroid Pocket 6 (Qualcomm SM8550, Void Linux
   - Added `rp6/desktop/volume` (`~/.local/bin/volume`, bound to `XF86Audio*` in `mango/config.conf` and matched in
     `mango-keys`) for event-driven hardware volume notifications in `xfce4-notifyd` updating a single bubble in-place
     (`notify-send -p`/`-r` + `int:value` bar).
+  - Enabled `scale:1.25` on internal `DSI-1` (`monitor_rule=name:DSI-1,width:1080,height:1920,refresh:60,rr:1,scale:1.25`)
+    leaving external `DP-*`/`HDMI-*` at `1.0`, and updated `get_monitor_metrics()` in `xfce-quick-settings` to keep
+    `ui_scale = 1.0` at `>= 1440×820` so the menu scales at `1.25×` with the rest of the desktop.
 
 ## 2027-01-01 — Armada Proton tracking in `void-update`
 
